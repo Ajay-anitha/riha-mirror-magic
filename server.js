@@ -33,11 +33,48 @@ const FILES = {
   expenses: path.join(DATA_DIR, 'expenses.json'),
   stockAdditions: path.join(DATA_DIR, 'stock_additions.json'),
   salaries: path.join(DATA_DIR, 'salaries.json'),
-  salaryPayments: path.join(DATA_DIR, 'salary_payments.json')
+  salaryPayments: path.join(DATA_DIR, 'salary_payments.json'),
+  whatsappNotifications: path.join(DATA_DIR, 'whatsapp_notifications.json'),
+  services: path.join(DATA_DIR, 'services.json'),
+  businessSettings: path.join(DATA_DIR, 'business_settings.json'),
+  sessions: path.join(DATA_DIR, 'sessions.json')
 };
 
-// In-Memory Active Sessions: token -> { userId, role: 'customer'|'admin', expiresAt }
+// Persistent Active Sessions: token -> { userId, role, name, email, permissions, expiresAt }
 const activeSessions = new Map();
+
+function loadSessionsFromDisk() {
+  try {
+    if (!fs.existsSync(FILES.sessions)) return;
+    const raw = JSON.parse(fs.readFileSync(FILES.sessions, 'utf-8'));
+    if (!raw || typeof raw !== 'object') return;
+    const now = Date.now();
+    Object.entries(raw).forEach(([token, sess]) => {
+      if (sess && sess.expiresAt && sess.expiresAt > now) {
+        activeSessions.set(token, sess);
+      }
+    });
+  } catch (err) {
+    console.error('Error loading sessions:', err);
+  }
+}
+
+function saveSessionsToDisk() {
+  try {
+    const obj = {};
+    const now = Date.now();
+    for (const [token, sess] of activeSessions.entries()) {
+      if (sess && sess.expiresAt && sess.expiresAt > now) {
+        obj[token] = sess;
+      }
+    }
+    fs.writeFileSync(FILES.sessions, JSON.stringify(obj, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error saving sessions:', err);
+  }
+}
+
+loadSessionsFromDisk();
 
 // --- Storage Utilities ---
 function readData(file, defaultVal = []) {
@@ -120,7 +157,7 @@ function sendJson(res, statusCode, data) {
 }
 
 // Auth Middleware Helper
-function authenticate(req, requiredRole = null) {
+function authenticate(req, requiredRole = null, requiredPermission = null) {
   const authHeader = req.headers['authorization'];
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return null;
@@ -139,6 +176,16 @@ function authenticate(req, requiredRole = null) {
     if (allowed.includes('admin') && !allowed.includes('owner')) allowed.push('owner');
     if (allowed.includes('staff') && !allowed.includes('owner')) allowed.push('owner'); // owner has staff permissions too
     if (!allowed.includes(session.role)) {
+      return null;
+    }
+  }
+
+  if (requiredPermission && session.role === 'staff') {
+    const rawAdmin = readData(FILES.admin, []);
+    const adminList = Array.isArray(rawAdmin) ? rawAdmin : [rawAdmin];
+    const matchedUser = adminList.find((a) => a && a.id === session.userId);
+    const perms = matchedUser?.permissions || session.permissions;
+    if (perms && perms[requiredPermission] === false) {
       return null;
     }
   }
@@ -385,6 +432,12 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { error: 'Service, date and preferred time are required.' });
         }
 
+        const bizSettings = readData(FILES.businessSettings, {});
+        const apptRules = bizSettings?.appointment || {};
+        if (apptRules.acceptingBookings === false) {
+          return sendJson(res, 400, { error: 'Online appointment bookings are currently paused.' });
+        }
+
         const customers = readData(FILES.customers, []);
         const customer = customers.find(c => c.id === session.userId);
         const customerName = customer ? customer.name : 'Valued Customer';
@@ -393,10 +446,12 @@ const server = http.createServer(async (req, res) => {
 
         const all = readData(FILES.appointments, []);
         const bookingRef = 'RMM-APT-' + Math.floor(100000 + Math.random() * 900000);
+        const initialStatus = apptRules.requireAdminApprovalForOnline === false ? 'CONFIRMED' : 'PENDING';
 
         const newAppointment = {
           id: 'apt_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'),
           bookingRef: bookingRef,
+          source: 'ONLINE',
           customerId: session.userId,
           customerName: customerName,
           customerPhone: customerPhone,
@@ -404,10 +459,10 @@ const server = http.createServer(async (req, res) => {
           serviceId: serviceId,
           serviceName: serviceName,
           servicePrice: servicePrice || '₹0',
-          serviceDuration: serviceDuration || '45 mins',
+          serviceDuration: serviceDuration || (apptRules.slotDurationMinutes ? `${apptRules.slotDurationMinutes} mins` : '45 mins'),
           date: date,
           time: time,
-          status: 'PENDING', // STRICTLY PENDING - never auto-confirmed!
+          status: initialStatus,
           notes: notes || '',
           rejectionReason: null,
           submittedAt: new Date().toISOString(),
@@ -560,6 +615,10 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 401, { error: 'Invalid admin credentials.' });
         }
 
+        if (matched.role === 'staff' && String(matched.status || 'ACTIVE').toUpperCase() === 'INACTIVE') {
+          return sendJson(res, 403, { error: 'Account is inactive. Contact the Owner.' });
+        }
+
         const role = matched.role || 'owner';
         const adminToken = 'adm_' + crypto.randomBytes(24).toString('hex');
         activeSessions.set(adminToken, {
@@ -567,40 +626,138 @@ const server = http.createServer(async (req, res) => {
           role: role,
           name: matched.name,
           email: matched.email,
+          permissions: matched.permissions || null,
           expiresAt: Date.now() + 24 * 3600 * 1000 // 24 hours
         });
+        saveSessionsToDisk();
 
         return sendJson(res, 200, {
           success: true,
           adminToken,
-          admin: { id: matched.id, name: matched.name, email: matched.email, role: role }
+          admin: {
+            id: matched.id,
+            name: matched.name,
+            username: matched.username || userClean,
+            email: matched.email,
+            role: role,
+            permissions: matched.permissions || null
+          }
         });
       } catch (err) {
         return sendJson(res, 500, { error: err.message });
       }
     }
 
+    // 11b. ADMIN AUTH: Current Session Info & Live Permissions
+    if (pathname === '/api/admin/me' && method === 'GET') {
+      const session = authenticate(req, ['owner', 'admin', 'staff']);
+      if (!session) return sendJson(res, 401, { error: 'Unauthorized.' });
+
+      const rawAdmin = readData(FILES.admin, []);
+      const adminList = Array.isArray(rawAdmin) ? rawAdmin : [rawAdmin];
+      const matched = adminList.find((a) => a && a.id === session.userId);
+
+      return sendJson(res, 200, {
+        success: true,
+        admin: {
+          id: session.userId,
+          name: matched?.name || session.name,
+          username: matched?.username || '',
+          email: matched?.email || session.email,
+          role: matched?.role || session.role,
+          permissions: matched?.permissions || session.permissions || null
+        }
+      });
+    }
+
+    if (pathname === '/api/admin/logout' && method === 'POST') {
+      const authHeader = req.headers['authorization'];
+      if (authHeader && authHeader.startsWith('Bearer ')) {
+        const token = authHeader.substring(7);
+        if (activeSessions.delete(token)) {
+          saveSessionsToDisk();
+        }
+      }
+      return sendJson(res, 200, { success: true });
+    }
+
     // 12. ADMIN: Get All Appointments (with filtering)
     if (pathname === '/api/admin/appointments' && method === 'GET') {
-      const session = authenticate(req, 'admin');
+      const session = authenticate(req, ['admin', 'staff'], 'appointments');
       if (!session) return sendJson(res, 403, { error: 'Access denied. Administrator privileges required.' });
 
       const statusFilter = parsedUrl.searchParams.get('status');
       let all = readData(FILES.appointments, []);
 
       if (statusFilter && statusFilter !== 'ALL') {
-        all = all.filter(a => a.status.toUpperCase() === statusFilter.toUpperCase());
+        all = all.filter(a => String(a.status || '').toUpperCase() === statusFilter.toUpperCase());
       }
 
       return sendJson(res, 200, { appointments: all });
     }
 
-    // 13. ADMIN: Approve / Reject / Update Appointment
-    if (pathname.match(/^\/api\/admin\/appointments\/[^/]+$/) && method === 'PUT') {
-      const session = authenticate(req, 'admin');
+    // 12b. ADMIN: Create Manual Appointment (Saved directly as CONFIRMED, deduplicated)
+    if (pathname === '/api/admin/appointments' && method === 'POST') {
+      const session = authenticate(req, ['admin', 'staff'], 'appointments');
       if (!session) return sendJson(res, 403, { error: 'Access denied. Administrator privileges required.' });
 
-      const apptId = pathname.split('/')[4];
+      try {
+        const body = await parseJsonBody(req);
+        const customerName = String(body.customerName || '').trim();
+        const customerPhone = String(body.customerPhone || '').trim();
+        const serviceName = String(body.serviceName || '').trim();
+        const date = String(body.date || '').trim();
+        const time = String(body.time || '').trim();
+
+        if (!customerName || !customerPhone || !serviceName || !date || !time) {
+          return sendJson(res, 400, { error: 'Customer Name, Phone Number, Service, Date, and Time are required.' });
+        }
+
+        const all = readData(FILES.appointments, []);
+        const nowIso = new Date().toISOString();
+        const id = body.id || ('apt_man_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'));
+        const bookingRef = body.bookingRef || ('RMM-MAN-' + Math.floor(100000 + Math.random() * 900000));
+
+        const existingIdx = all.findIndex(a => a.id === id || a.bookingRef === bookingRef);
+        const manualRecord = {
+          id,
+          bookingRef,
+          source: 'MANUAL',
+          customerId: body.customerId || `cust_${customerPhone.toLowerCase().replace(/\s+/g, '')}`,
+          customerName,
+          customerPhone,
+          customerEmail: String(body.customerEmail || '').trim(),
+          serviceId: body.serviceId || '',
+          serviceName,
+          servicePrice: body.servicePrice || '',
+          serviceDuration: body.serviceDuration || '',
+          date,
+          time,
+          status: 'CONFIRMED',
+          notes: String(body.notes || '').trim(),
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+
+        if (existingIdx !== -1) {
+          all[existingIdx] = { ...all[existingIdx], ...manualRecord };
+        } else {
+          all.unshift(manualRecord);
+        }
+
+        writeData(FILES.appointments, all);
+        return sendJson(res, 201, { success: true, appointment: manualRecord });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
+      }
+    }
+
+    // 13. ADMIN: Accept / Reject / Waitlist / Update Appointment + Backend WhatsApp Update
+    if (pathname.match(/^\/api\/admin\/appointments\/[^/]+$/) && method === 'PUT') {
+      const session = authenticate(req, ['admin', 'staff'], 'appointments');
+      if (!session) return sendJson(res, 403, { error: 'Access denied. Administrator privileges required.' });
+
+      const apptId = decodeURIComponent(pathname.split('/')[4] || '');
       const body = await parseJsonBody(req);
       const { action, status, rejectionReason } = body;
 
@@ -608,27 +765,803 @@ const server = http.createServer(async (req, res) => {
       const idx = all.findIndex(a => a.id === apptId || a.bookingRef === apptId);
       if (idx === -1) return sendJson(res, 404, { error: 'Appointment not found.' });
 
-      if (action === 'approve') {
+      const normalizedAction = String(action || '').trim().toLowerCase();
+      let decisionStatus = null;
+
+      if (normalizedAction === 'accept' || normalizedAction === 'approve') {
         all[idx].status = 'CONFIRMED';
         all[idx].rejectionReason = null;
         all[idx].approvedAt = new Date().toISOString();
-      } else if (action === 'reject') {
+        decisionStatus = 'CONFIRMED';
+      } else if (normalizedAction === 'reject') {
         all[idx].status = 'REJECTED';
         all[idx].rejectionReason = String(rejectionReason || 'Slot not available or conflicting booking.').trim();
         all[idx].rejectedAt = new Date().toISOString();
+        decisionStatus = 'REJECTED';
+      } else if (normalizedAction === 'waitlist') {
+        all[idx].status = 'WAITLISTED';
+        all[idx].rejectionReason = null;
+        all[idx].waitlistedAt = new Date().toISOString();
+        decisionStatus = 'WAITLISTED';
       } else if (status) {
-        all[idx].status = status.toUpperCase();
-        if (rejectionReason) all[idx].rejectionReason = rejectionReason;
+        all[idx].status = String(status).toUpperCase();
+        if (rejectionReason !== undefined) all[idx].rejectionReason = rejectionReason;
       }
+
+      // Support editing appointment fields cleanly in place
+      const editableFields = [
+        'customerName',
+        'customerPhone',
+        'customerEmail',
+        'serviceId',
+        'serviceName',
+        'servicePrice',
+        'serviceDuration',
+        'date',
+        'time',
+        'notes'
+      ];
+      editableFields.forEach((field) => {
+        if (body[field] !== undefined) {
+          all[idx][field] = String(body[field] || '').trim();
+        }
+      });
 
       all[idx].updatedAt = new Date().toISOString();
       writeData(FILES.appointments, all);
 
+      let whatsappResult = null;
+      if (decisionStatus) {
+        const rawDigits = String(all[idx].customerPhone || '').replace(/\D/g, '');
+        const waPhone = rawDigits.length === 10 ? `91${rawDigits}` : rawDigits;
+        const custName = all[idx].customerName || 'Customer';
+        const ref = all[idx].bookingRef || all[idx].id;
+        const svc = all[idx].serviceName || 'your requested service';
+        const dateStr = all[idx].date || '';
+        const timeStr = all[idx].time || '';
+
+        let waMessage = '';
+        if (decisionStatus === 'CONFIRMED') {
+          waMessage = `Hello ${custName}, your appointment (${ref}) at Riha Mirror Magic for ${svc} on ${dateStr} at ${timeStr} is CONFIRMED. We look forward to seeing you!`;
+        } else if (decisionStatus === 'REJECTED') {
+          const reasonSuffix = all[idx].rejectionReason ? ` Reason: ${all[idx].rejectionReason}` : '';
+          waMessage = `Hello ${custName}, your appointment request (${ref}) at Riha Mirror Magic for ${svc} on ${dateStr} at ${timeStr} could not be confirmed.${reasonSuffix}`;
+        } else if (decisionStatus === 'WAITLISTED') {
+          waMessage = `Hello ${custName}, your appointment request (${ref}) at Riha Mirror Magic for ${svc} on ${dateStr} at ${timeStr} is currently WAITLISTED. We will update you as soon as a slot opens.`;
+        }
+
+        const waUrl = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waMessage)}` : '';
+        let apiDispatched = false;
+
+        const apiUrl = process.env.WHATSAPP_API_URL || process.env.WHATSAPP_WEBHOOK_URL;
+        const apiToken = process.env.WHATSAPP_API_TOKEN;
+        if (apiUrl && waPhone && typeof fetch === 'function') {
+          try {
+            const headers = { 'Content-Type': 'application/json' };
+            if (apiToken) headers['Authorization'] = `Bearer ${apiToken}`;
+            const waResp = await fetch(apiUrl, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                messaging_product: 'whatsapp',
+                to: waPhone,
+                type: 'text',
+                text: { body: waMessage },
+                appointmentId: all[idx].id,
+                bookingRef: ref,
+                status: decisionStatus
+              })
+            });
+            apiDispatched = waResp.ok;
+          } catch (waErr) {
+            console.error('[WhatsApp API] Dispatch failed:', waErr.message);
+          }
+        }
+
+        const waLogs = readData(FILES.whatsappNotifications, []);
+        const logEntry = {
+          id: 'wa_' + Date.now(),
+          appointmentId: all[idx].id,
+          bookingRef: ref,
+          customerName: custName,
+          phone: waPhone,
+          status: decisionStatus,
+          message: waMessage,
+          waUrl,
+          mode: apiDispatched ? 'backend_api' : 'queued',
+          sent: apiDispatched,
+          createdAt: new Date().toISOString()
+        };
+        waLogs.unshift(logEntry);
+        writeData(FILES.whatsappNotifications, waLogs.slice(0, 500));
+        whatsappResult = logEntry;
+      }
+
       return sendJson(res, 200, {
         success: true,
         message: `Appointment ${all[idx].bookingRef} status updated to ${all[idx].status}.`,
-        appointment: all[idx]
+        appointment: all[idx],
+        whatsapp: whatsappResult
       });
+    }
+
+    // 13b. ADMIN: Delete Appointment
+    if (pathname.match(/^\/api\/admin\/appointments\/[^/]+$/) && method === 'DELETE') {
+      const session = authenticate(req, ['admin', 'staff'], 'appointments');
+      if (!session) return sendJson(res, 403, { error: 'Access denied. Administrator privileges required.' });
+
+      const apptId = decodeURIComponent(pathname.split('/')[4] || '');
+      const all = readData(FILES.appointments, []);
+      const next = all.filter(a => a.id !== apptId && a.bookingRef !== apptId);
+      if (next.length === all.length) {
+        return sendJson(res, 404, { error: 'Appointment not found.' });
+      }
+      writeData(FILES.appointments, next);
+      return sendJson(res, 200, { success: true, deletedId: apptId });
+    }
+
+    // 13c. ADMIN: Get Saved Services (filtered by category if provided)
+    if (pathname === '/api/admin/services' && method === 'GET') {
+      const session = authenticate(req, ['admin', 'staff'], 'servicesView');
+      if (!session) return sendJson(res, 403, { error: 'Access denied. Administrator privileges required.' });
+
+      const categoryFilter = parsedUrl.searchParams.get('category');
+      let all = readData(FILES.services, []);
+      if (!Array.isArray(all)) all = [];
+
+      if (categoryFilter) {
+        const target = categoryFilter.trim().toLowerCase();
+        all = all.filter(
+          (s) =>
+            String(s.categorySlug || '').trim().toLowerCase() === target ||
+            String(s.category || '').trim().toLowerCase() === target
+        );
+      }
+
+      return sendJson(res, 200, { services: all });
+    }
+
+    // 13d. OWNER-ONLY: Add Service
+    if (pathname === '/api/admin/services' && method === 'POST') {
+      const session = authenticate(req, 'admin');
+      if (!session) return sendJson(res, 403, { error: 'Access denied. Owner permissions required.' });
+
+      try {
+        const body = await parseJsonBody(req);
+        const name = String(body.name || '').trim();
+        const price = String(body.price || '').trim();
+        const duration = String(body.duration || '').trim();
+        const categorySlug = String(body.categorySlug || '').trim();
+        const category = String(body.category || '').trim();
+
+        if (!name || !price || !duration || !categorySlug) {
+          return sendJson(res, 400, { error: 'Service Name, Price, Duration, and Category are required.' });
+        }
+
+        const all = readData(FILES.services, []);
+        const safeAll = Array.isArray(all) ? all : [];
+        const nowIso = new Date().toISOString();
+        const id = body.id || ('svc_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'));
+
+        const newService = {
+          id,
+          categorySlug,
+          category,
+          name,
+          price,
+          duration,
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+
+        const idx = safeAll.findIndex((s) => s.id === id);
+        if (idx !== -1) {
+          safeAll[idx] = { ...safeAll[idx], ...newService };
+        } else {
+          safeAll.unshift(newService);
+        }
+
+        writeData(FILES.services, safeAll);
+        return sendJson(res, 201, { success: true, service: newService });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
+      }
+    }
+
+    // 13e. OWNER-ONLY: Update Service
+    if (pathname.match(/^\/api\/admin\/services\/[^/]+$/) && method === 'PUT') {
+      const session = authenticate(req, 'admin');
+      if (!session) return sendJson(res, 403, { error: 'Access denied. Owner permissions required.' });
+
+      try {
+        const svcId = decodeURIComponent(pathname.split('/')[4] || '');
+        const body = await parseJsonBody(req);
+        const name = String(body.name || '').trim();
+        const price = String(body.price || '').trim();
+        const duration = String(body.duration || '').trim();
+
+        if (!name || !price || !duration) {
+          return sendJson(res, 400, { error: 'Service Name, Price, and Duration are required.' });
+        }
+
+        const all = readData(FILES.services, []);
+        const safeAll = Array.isArray(all) ? all : [];
+        const idx = safeAll.findIndex((s) => s.id === svcId);
+        if (idx === -1) return sendJson(res, 404, { error: 'Service not found.' });
+
+        safeAll[idx] = {
+          ...safeAll[idx],
+          name,
+          price,
+          duration,
+          updatedAt: new Date().toISOString()
+        };
+
+        writeData(FILES.services, safeAll);
+        return sendJson(res, 200, { success: true, service: safeAll[idx] });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
+      }
+    }
+
+    // 13f. OWNER-ONLY: Delete Service (preserves historical appointments & invoices)
+    if (pathname.match(/^\/api\/admin\/services\/[^/]+$/) && method === 'DELETE') {
+      const session = authenticate(req, 'admin');
+      if (!session) return sendJson(res, 403, { error: 'Access denied. Owner permissions required.' });
+
+      const svcId = decodeURIComponent(pathname.split('/')[4] || '');
+      const all = readData(FILES.services, []);
+      const safeAll = Array.isArray(all) ? all : [];
+      const next = safeAll.filter((s) => s.id !== svcId);
+      if (next.length === safeAll.length) {
+        return sendJson(res, 404, { error: 'Service not found.' });
+      }
+
+      writeData(FILES.services, next);
+      return sendJson(res, 200, { success: true, deletedId: svcId });
+    }
+
+    // 13g. OWNER-ONLY: Settings - Account & Users (Get, Update Profile, Change Password, Update Staff Permissions)
+    if (pathname === '/api/admin/settings/accounts' && method === 'GET') {
+      const session = authenticate(req, 'admin');
+      if (!session) {
+        return sendJson(res, 403, { error: 'Access denied. Owner permissions required.' });
+      }
+
+      const rawAdmin = readData(FILES.admin, []);
+      const adminList = Array.isArray(rawAdmin) ? rawAdmin : [rawAdmin];
+      const ownerRecord =
+        adminList.find((a) => a.id === session.userId) ||
+        adminList.find((a) => a.role === 'owner' || a.role === 'admin') ||
+        {};
+      const staffLoginAccounts = adminList
+        .filter((a) => a && a.role === 'staff')
+        .map((a) => ({
+          id: a.id,
+          name: a.name || 'Staff User',
+          username: a.username || '',
+          email: a.email || '',
+          role: 'staff',
+          status: String(a.status || 'ACTIVE').toUpperCase(),
+          isLoginAccount: true,
+          permissions: a.permissions || null
+        }));
+
+      return sendJson(res, 200, {
+        success: true,
+        ownerAccount: {
+          id: ownerRecord.id || session.userId,
+          name: ownerRecord.name || session.name || 'Salon Owner',
+          phone: ownerRecord.phone || '',
+          username: ownerRecord.username || 'admin',
+          email: ownerRecord.email || session.email || 'admin@rihamirrormagic.com',
+          role: ownerRecord.role || 'owner'
+        },
+        staffAccounts: staffLoginAccounts
+      });
+    }
+
+    if (pathname === '/api/admin/settings/accounts/profile' && method === 'PUT') {
+      const session = authenticate(req, 'admin');
+      if (!session) {
+        return sendJson(res, 403, { error: 'Access denied. Owner permissions required.' });
+      }
+
+      try {
+        const body = await parseJsonBody(req);
+        const name = String(body.name || '').trim();
+        const phone = String(body.phone || '').trim();
+        const email = String(body.email || '').trim().toLowerCase();
+
+        if (!name || !email) {
+          return sendJson(res, 400, { error: 'Owner Name and Email Address are required.' });
+        }
+
+        const rawAdmin = readData(FILES.admin, []);
+        const adminList = Array.isArray(rawAdmin) ? [...rawAdmin] : [rawAdmin];
+        const idx = adminList.findIndex(
+          (a) => a.id === session.userId || a.role === 'owner' || a.role === 'admin'
+        );
+        if (idx === -1) {
+          return sendJson(res, 404, { error: 'Owner account not found.' });
+        }
+
+        const conflict = adminList.find(
+          (a, i) => i !== idx && a.email && a.email.toLowerCase() === email
+        );
+        if (conflict) {
+          return sendJson(res, 400, { error: 'Email Address is already in use by another account.' });
+        }
+
+        adminList[idx] = {
+          ...adminList[idx],
+          name,
+          phone,
+          email,
+          updatedAt: new Date().toISOString()
+        };
+        writeData(FILES.admin, adminList);
+
+        session.name = name;
+        session.email = email;
+        saveSessionsToDisk();
+
+        return sendJson(res, 200, {
+          success: true,
+          message: 'Owner profile updated successfully.',
+          ownerAccount: {
+            id: adminList[idx].id,
+            name: adminList[idx].name,
+            phone: adminList[idx].phone || '',
+            username: adminList[idx].username,
+            email: adminList[idx].email,
+            role: adminList[idx].role || 'owner'
+          }
+        });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
+      }
+    }
+
+    if (pathname === '/api/admin/settings/accounts/staff' && method === 'POST') {
+      const session = authenticate(req, 'admin');
+      if (!session) {
+        return sendJson(res, 403, { error: 'Access denied. Owner permissions required.' });
+      }
+
+      try {
+        const body = await parseJsonBody(req);
+        const name = String(body.name || '').trim();
+        const username = String(body.username || '').trim().toLowerCase();
+        const email = String(body.email || '').trim().toLowerCase();
+        const password = String(body.password || '');
+        const status = String(body.status || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+        const perms = body.permissions && typeof body.permissions === 'object' ? body.permissions : {};
+
+        if (!name || !username || !email || !password) {
+          return sendJson(res, 400, { error: 'Name, Username, Email, and Password are required.' });
+        }
+        if (password.length < 6) {
+          return sendJson(res, 400, { error: 'Password must be at least 6 characters.' });
+        }
+
+        const rawAdmin = readData(FILES.admin, []);
+        const adminList = Array.isArray(rawAdmin) ? [...rawAdmin] : [rawAdmin];
+        const dup = adminList.find(
+          (a) =>
+            (a.username && a.username.toLowerCase() === username) ||
+            (a.email && a.email.toLowerCase() === email)
+        );
+        if (dup) {
+          return sendJson(res, 400, { error: 'Username or Email already exists.' });
+        }
+
+        const normalizedPerms = {
+          dashboard: perms.dashboard !== false,
+          billing: perms.billing !== false,
+          appointments: perms.appointments !== false,
+          staffDetails: perms.staffDetails !== false,
+          servicesView: perms.servicesView !== false
+        };
+
+        const newStaffAccount = {
+          id: 'usr_staff_' + Date.now() + '_' + crypto.randomBytes(2).toString('hex'),
+          username,
+          email,
+          name,
+          role: 'staff',
+          status,
+          passwordHash: hashPassword(password),
+          permissions: normalizedPerms,
+          createdAt: new Date().toISOString()
+        };
+        adminList.push(newStaffAccount);
+        writeData(FILES.admin, adminList);
+
+        return sendJson(res, 201, {
+          success: true,
+          message: `Staff account created for ${name}.`,
+          staffMember: {
+            id: newStaffAccount.id,
+            name: newStaffAccount.name,
+            username: newStaffAccount.username,
+            email: newStaffAccount.email,
+            role: 'staff',
+            status: newStaffAccount.status,
+            isLoginAccount: true,
+            permissions: newStaffAccount.permissions
+          }
+        });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
+      }
+    }
+
+    if (pathname.match(/^\/api\/admin\/settings\/accounts\/staff\/[^/]+$/) && method === 'PUT') {
+      const session = authenticate(req, 'admin');
+      if (!session) {
+        return sendJson(res, 403, { error: 'Access denied. Owner permissions required.' });
+      }
+
+      try {
+        const staffId = decodeURIComponent(pathname.split('/')[6] || '');
+        const body = await parseJsonBody(req);
+        const name = String(body.name || '').trim();
+        const username = String(body.username || '').trim().toLowerCase();
+        const email = String(body.email || '').trim().toLowerCase();
+        const password = String(body.password || '');
+        const status = String(body.status || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+        const perms = body.permissions && typeof body.permissions === 'object' ? body.permissions : null;
+
+        if (!name || !username || !email) {
+          return sendJson(res, 400, { error: 'Name, Username, and Email are required.' });
+        }
+        if (password && password.length < 6) {
+          return sendJson(res, 400, { error: 'New password must be at least 6 characters.' });
+        }
+
+        const rawAdmin = readData(FILES.admin, []);
+        const adminList = Array.isArray(rawAdmin) ? [...rawAdmin] : [rawAdmin];
+        const idx = adminList.findIndex((a) => a && a.id === staffId && a.role === 'staff');
+        if (idx === -1) {
+          return sendJson(res, 404, { error: 'Staff login account not found.' });
+        }
+
+        const dup = adminList.find(
+          (a, i) =>
+            i !== idx &&
+            ((a.username && a.username.toLowerCase() === username) ||
+              (a.email && a.email.toLowerCase() === email))
+        );
+        if (dup) {
+          return sendJson(res, 400, { error: 'Username or Email already exists.' });
+        }
+
+        const normalizedPerms = perms
+          ? {
+              dashboard: Boolean(perms.dashboard),
+              billing: Boolean(perms.billing),
+              appointments: Boolean(perms.appointments),
+              staffDetails: Boolean(perms.staffDetails),
+              servicesView: Boolean(perms.servicesView)
+            }
+          : adminList[idx].permissions || {
+              dashboard: true,
+              billing: true,
+              appointments: true,
+              staffDetails: true,
+              servicesView: true
+            };
+
+        adminList[idx] = {
+          ...adminList[idx],
+          name,
+          username,
+          email,
+          status,
+          permissions: normalizedPerms,
+          ...(password ? { passwordHash: hashPassword(password) } : {}),
+          updatedAt: new Date().toISOString()
+        };
+        writeData(FILES.admin, adminList);
+
+        for (const [tok, sess] of activeSessions.entries()) {
+          if (sess.userId === staffId) {
+            if (status === 'INACTIVE') {
+              activeSessions.delete(tok);
+            } else {
+              sess.name = name;
+              sess.email = email;
+              sess.permissions = normalizedPerms;
+            }
+          }
+        }
+        saveSessionsToDisk();
+
+        return sendJson(res, 200, {
+          success: true,
+          message: `Staff account updated for ${name}.`,
+          staffMember: {
+            id: adminList[idx].id,
+            name: adminList[idx].name,
+            username: adminList[idx].username,
+            email: adminList[idx].email,
+            role: 'staff',
+            status: adminList[idx].status,
+            isLoginAccount: true,
+            permissions: normalizedPerms
+          }
+        });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
+      }
+    }
+
+    if (pathname === '/api/admin/settings/accounts/password' && method === 'PUT') {
+      const session = authenticate(req, 'admin');
+      if (!session) {
+        return sendJson(res, 403, { error: 'Access denied. Owner permissions required.' });
+      }
+
+      try {
+        const body = await parseJsonBody(req);
+        const currentPassword = String(body.currentPassword || '');
+        const newPassword = String(body.newPassword || '');
+        const confirmPassword = String(body.confirmPassword || '');
+
+        if (!currentPassword || !newPassword || !confirmPassword) {
+          return sendJson(res, 400, { error: 'Current Password, New Password, and Confirm New Password are required.' });
+        }
+        if (newPassword.length < 6) {
+          return sendJson(res, 400, { error: 'New Password must be at least 6 characters long.' });
+        }
+        if (newPassword !== confirmPassword) {
+          return sendJson(res, 400, { error: 'New Password and Confirm New Password do not match.' });
+        }
+
+        const rawAdmin = readData(FILES.admin, []);
+        const adminList = Array.isArray(rawAdmin) ? [...rawAdmin] : [rawAdmin];
+        const idx = adminList.findIndex(
+          (a) => a.id === session.userId || a.role === 'owner' || a.role === 'admin'
+        );
+        if (idx === -1) {
+          return sendJson(res, 404, { error: 'Owner account not found.' });
+        }
+
+        if (adminList[idx].passwordHash !== hashPassword(currentPassword)) {
+          return sendJson(res, 400, { error: 'Current Password is incorrect.' });
+        }
+
+        adminList[idx] = {
+          ...adminList[idx],
+          passwordHash: hashPassword(newPassword),
+          updatedAt: new Date().toISOString()
+        };
+        writeData(FILES.admin, adminList);
+
+        return sendJson(res, 200, {
+          success: true,
+          message: 'Password changed successfully.'
+        });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
+      }
+    }
+
+    if (pathname === '/api/admin/settings/accounts/permissions' && method === 'PUT') {
+      const session = authenticate(req, 'admin');
+      if (!session) {
+        return sendJson(res, 403, { error: 'Access denied. Owner permissions required.' });
+      }
+
+      try {
+        const body = await parseJsonBody(req);
+        const staffId = String(body.staffId || '').trim();
+        const permissions = body.permissions && typeof body.permissions === 'object' ? body.permissions : null;
+
+        if (!staffId || !permissions) {
+          return sendJson(res, 400, { error: 'Staff ID and permissions are required.' });
+        }
+
+        const normalizedPerms = {
+          dashboard: Boolean(permissions.dashboard),
+          billing: Boolean(permissions.billing),
+          appointments: Boolean(permissions.appointments),
+          staffDetails: Boolean(permissions.staffDetails),
+          servicesView: Boolean(permissions.servicesView)
+        };
+
+        const rawAdmin = readData(FILES.admin, []);
+        const adminList = Array.isArray(rawAdmin) ? [...rawAdmin] : [rawAdmin];
+        const loginIdx = adminList.findIndex((a) => a && a.id === staffId && a.role === 'staff');
+
+        if (loginIdx !== -1) {
+          adminList[loginIdx] = {
+            ...adminList[loginIdx],
+            permissions: normalizedPerms,
+            updatedAt: new Date().toISOString()
+          };
+          writeData(FILES.admin, adminList);
+
+          for (const [, sess] of activeSessions.entries()) {
+            if (sess.userId === staffId) {
+              sess.permissions = normalizedPerms;
+            }
+          }
+          saveSessionsToDisk();
+
+          return sendJson(res, 200, {
+            success: true,
+            message: `Permissions updated for ${adminList[loginIdx].name}.`,
+            staffMember: {
+              id: adminList[loginIdx].id,
+              name: adminList[loginIdx].name,
+              role: 'Staff Login Account',
+              status: 'ACTIVE',
+              isLoginAccount: true,
+              permissions: normalizedPerms
+            }
+          });
+        }
+
+        const staffList = readData(FILES.staff, []);
+        const safeStaff = Array.isArray(staffList) ? [...staffList] : [];
+        const idx = safeStaff.findIndex((s) => s.id === staffId);
+        if (idx === -1) {
+          return sendJson(res, 404, { error: 'Staff account not found.' });
+        }
+
+        safeStaff[idx] = {
+          ...safeStaff[idx],
+          permissions: normalizedPerms,
+          updatedAt: new Date().toISOString()
+        };
+        writeData(FILES.staff, safeStaff);
+
+        return sendJson(res, 200, {
+          success: true,
+          message: `Permissions updated for ${safeStaff[idx].name}.`,
+          staffMember: safeStaff[idx]
+        });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
+      }
+    }
+
+    // 13h. OWNER-ONLY: Business Settings (Business Profile, GST Settings, Invoice Settings, Payment Settings)
+    if (pathname === '/api/admin/settings/business') {
+      const session = authenticate(req, 'admin');
+      if (!session) {
+        return sendJson(res, 403, { error: 'Access denied. Owner permissions required.' });
+      }
+
+      const defaultBusiness = {
+        profile: {
+          businessName: 'Riha Mirror Magic',
+          phone: '+91 99946 12038',
+          email: 'admin@rihamirrormagic.com',
+          address: 'Chennai, Tamil Nadu',
+          logo: '/assets/images/logo.png'
+        },
+        gst: {
+          gstin: '',
+          gstApplicable: false,
+          cgstPercent: '9',
+          sgstPercent: '9'
+        },
+        invoice: {
+          invoicePrefix: 'RMM-INV-',
+          nextInvoiceSeq: 1001
+        },
+        payment: {
+          acceptedMethods: { Cash: true, UPI: true, Cheque: true },
+          defaultMethod: 'Cash',
+          upiId: ''
+        }
+      };
+
+      const mergeBiz = (stored) => ({
+        profile: { ...defaultBusiness.profile, ...(stored?.profile || {}) },
+        gst: {
+          ...defaultBusiness.gst,
+          ...(stored?.billing ? {
+            gstApplicable: stored.billing.gstApplicable,
+            cgstPercent: stored.billing.cgstPercent,
+            sgstPercent: stored.billing.sgstPercent
+          } : {}),
+          ...(stored?.gst || {})
+        },
+        invoice: {
+          ...defaultBusiness.invoice,
+          ...(stored?.billing ? {
+            invoicePrefix: stored.billing.invoicePrefix,
+            nextInvoiceSeq: stored.billing.nextInvoiceSeq
+          } : {}),
+          ...(stored?.invoice || {})
+        },
+        payment: {
+          ...defaultBusiness.payment,
+          ...(stored?.payment || {}),
+          acceptedMethods: {
+            ...defaultBusiness.payment.acceptedMethods,
+            ...(stored?.payment?.acceptedMethods || {})
+          }
+        }
+      });
+
+      if (method === 'GET') {
+        const stored = readData(FILES.businessSettings, {});
+        return sendJson(res, 200, { success: true, settings: mergeBiz(stored) });
+      }
+
+      if (method === 'PUT') {
+        try {
+          const body = await parseJsonBody(req);
+          const current = mergeBiz(readData(FILES.businessSettings, {}));
+          const next = {
+            profile: { ...current.profile, ...(body.profile || {}) },
+            gst: { ...current.gst, ...(body.gst || {}) },
+            invoice: { ...current.invoice, ...(body.invoice || {}) },
+            payment: {
+              ...current.payment,
+              ...(body.payment || {}),
+              acceptedMethods: {
+                ...current.payment.acceptedMethods,
+                ...(body.payment?.acceptedMethods || {})
+              }
+            },
+            updatedAt: new Date().toISOString()
+          };
+
+          if (!String(next.profile.businessName || '').trim()) {
+            return sendJson(res, 400, { error: 'Business Name is required.' });
+          }
+          const cleanGstin = String(next.gst.gstin || '').trim().toUpperCase();
+          next.gst.gstin = cleanGstin;
+          if (cleanGstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(cleanGstin)) {
+            return sendJson(res, 400, { error: 'Please enter a valid 15-character GSTIN.' });
+          }
+          const cgst = Number(next.gst.cgstPercent);
+          const sgst = Number(next.gst.sgstPercent);
+          if (Number.isNaN(cgst) || cgst < 0 || cgst > 50 || Number.isNaN(sgst) || sgst < 0 || sgst > 50) {
+            return sendJson(res, 400, { error: 'CGST and SGST rates must be between 0 and 50.' });
+          }
+          if (!String(next.invoice.invoicePrefix || '').trim()) {
+            return sendJson(res, 400, { error: 'Invoice prefix cannot be empty.' });
+          }
+          const seqNum = Number(next.invoice.nextInvoiceSeq);
+          if (Number.isNaN(seqNum) || seqNum < 1) {
+            return sendJson(res, 400, { error: 'Next invoice number must be at least 1.' });
+          }
+
+          const enabledMethods = ['Cash', 'UPI', 'Cheque'].filter((m) => next.payment.acceptedMethods[m]);
+          if (enabledMethods.length === 0) {
+            return sendJson(res, 400, { error: 'At least one payment method (Cash, UPI, or Cheque) must be enabled.' });
+          }
+          const cleanUpiId = String(next.payment.upiId || '').trim();
+          next.payment.upiId = cleanUpiId;
+          if (next.payment.acceptedMethods.UPI && cleanUpiId && !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(cleanUpiId)) {
+            return sendJson(res, 400, { error: 'Please enter a valid UPI ID (e.g., rihamirrormagic@upi).' });
+          }
+          if (!enabledMethods.includes(next.payment.defaultMethod)) {
+            next.payment.defaultMethod = enabledMethods[0];
+          }
+
+          writeData(FILES.businessSettings, next);
+          return sendJson(res, 200, { success: true, message: 'Business settings saved.', settings: next });
+        } catch (err) {
+          return sendJson(res, 500, { error: err.message });
+        }
+      }
+    }
+
+    // 13i. OWNER-ONLY: Settings Access Enforcement
+    if (pathname.startsWith('/api/admin/settings')) {
+      const session = authenticate(req, 'admin');
+      if (!session) {
+        return sendJson(res, 403, { error: 'Access denied. Owner permissions required.' });
+      }
+      return sendJson(res, 200, { success: true });
     }
 
     // 14. ADMIN: Get All Product Orders (with filtering)
@@ -734,7 +1667,7 @@ const server = http.createServer(async (req, res) => {
 
     // 17. ADMIN DASHBOARD: Consolidated Dynamic Metrics, Alerts & Attendance
     if (pathname === '/api/admin/dashboard' && method === 'GET') {
-      const session = authenticate(req, ['admin', 'owner', 'staff']);
+      const session = authenticate(req, ['admin', 'owner', 'staff'], 'dashboard');
       if (!session) return sendJson(res, 403, { error: 'Access denied. Admin privileges required.' });
 
       const dateQuery = parsedUrl.searchParams.get('date') || '2026-11-25';
@@ -1051,7 +1984,7 @@ const server = http.createServer(async (req, res) => {
 
     // 19. ADMIN: Staff Members Directory (GET for admin/staff; POST/PUT/DELETE Owner-Only)
     if (pathname === '/api/admin/staff' && method === 'GET') {
-      const session = authenticate(req, ['owner', 'admin', 'staff']);
+      const session = authenticate(req, ['owner', 'admin', 'staff'], 'staffDetails');
       if (!session) return sendJson(res, 403, { error: 'Access denied.' });
       const staff = readData(FILES.staff, []);
       return sendJson(res, 200, { staff });

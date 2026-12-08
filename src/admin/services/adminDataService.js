@@ -15,7 +15,9 @@ const STORAGE_KEYS = {
   EXPENSES: 'rmm_admin_expenses',
   STOCK_ADDITIONS: 'rmm_admin_stock_additions',
   STAFF_SALARIES: 'rmm_admin_staff_salaries',
-  SALARY_PAYMENTS: 'rmm_admin_salary_payments'
+  SALARY_PAYMENTS: 'rmm_admin_salary_payments',
+  SERVICES: 'rmm_admin_services',
+  BUSINESS_SETTINGS: 'rmm_admin_business_settings'
 };
 
 // Seed staff members
@@ -65,126 +67,8 @@ const DEFAULT_INVENTORY = [
   { id: 'inv_06', name: 'Organic Saree Fall Rolls (Pack of 10)', sku: 'RMM-TLR-405', category: 'Tailoring', stock: 25, minStock: 10, unitPrice: '₹600', status: 'IN_STOCK' }
 ];
 
-// Seed appointments for today & upcoming
-const DEFAULT_APPOINTMENTS = [
-  {
-    id: 'apt_today_01',
-    bookingRef: 'RMM-APT-TODAY-01',
-    customerId: 'cust_001',
-    customerName: 'Ananya Sharma',
-    customerPhone: '+91 98401 11223',
-    customerEmail: 'ananya.s@gmail.com',
-    serviceId: 'serv-skin-hydra',
-    serviceName: 'Hydra Glow Facial',
-    servicePrice: '₹1,500',
-    serviceDuration: '45 mins',
-    date: '2026-11-25',
-    time: '10:00 AM',
-    status: 'COMPLETED',
-    notes: 'Requested extra hydration mask. Completed with great satisfaction.',
-    paymentStatus: 'PAID',
-    amountPaid: '₹1,500',
-    pendingBalance: 0,
-    completedAt: '2026-11-25T11:00:00.000Z'
-  },
-  {
-    id: 'apt_today_02',
-    bookingRef: 'RMM-APT-TODAY-02',
-    customerId: 'cust_002',
-    customerName: 'Pooja Venkatesh',
-    customerPhone: '+91 98402 22334',
-    customerEmail: 'pooja.v@gmail.com',
-    serviceId: 'serv-hair-cut',
-    serviceName: 'Layered Haircut & Blowdry',
-    servicePrice: '₹750',
-    serviceDuration: '40 mins',
-    date: '2026-11-25',
-    time: '11:30 AM',
-    status: 'COMPLETED',
-    notes: 'Feather cut with volume styling.',
-    paymentStatus: 'PAID',
-    amountPaid: '₹750',
-    pendingBalance: 0,
-    completedAt: '2026-11-25T12:20:00.000Z'
-  },
-  {
-    id: 'apt_today_03',
-    bookingRef: 'RMM-APT-TODAY-03',
-    customerId: 'cust_003',
-    customerName: 'Sunita Raman',
-    customerPhone: '+91 98403 33445',
-    customerEmail: 'sunita.r@gmail.com',
-    serviceId: 'serv-brow-thread',
-    serviceName: 'Eyebrow Threading & Upper Lip',
-    servicePrice: '₹120',
-    serviceDuration: '20 mins',
-    date: '2026-11-25',
-    time: '01:00 PM',
-    status: 'COMPLETED',
-    notes: 'Gentle threading with aloe vera soothing gel.',
-    paymentStatus: 'PAID',
-    amountPaid: '₹120',
-    pendingBalance: 0,
-    completedAt: '2026-11-25T01:25:00.000Z'
-  },
-  {
-    id: 'apt_today_04',
-    bookingRef: 'RMM-APT-TODAY-04',
-    customerId: 'cust_004',
-    customerName: 'Nandini Krishnan',
-    customerPhone: '+91 98404 44556',
-    customerEmail: 'nandini.k@gmail.com',
-    serviceId: 'serv-skin-gold',
-    serviceName: 'Gold Facial Radiance Therapy',
-    servicePrice: '₹2,200',
-    serviceDuration: '60 mins',
-    date: '2026-11-25',
-    time: '04:30 PM',
-    status: 'IN_SERVICE',
-    notes: 'Pre-wedding glow facial in progress with Revathi.',
-    paymentStatus: 'PAID',
-    amountPaid: '₹2,200',
-    pendingBalance: 0
-  },
-  {
-    id: 'apt_today_05',
-    bookingRef: 'RMM-APT-TODAY-05',
-    customerId: 'cust_005',
-    customerName: 'Divya Bharathi',
-    customerPhone: '+91 98405 55667',
-    customerEmail: 'divya.b@gmail.com',
-    serviceId: 'serv-bridal-makeup',
-    serviceName: 'Bridal HD Makeup Trial & Saree Drape',
-    servicePrice: '₹4,500',
-    serviceDuration: '90 mins',
-    date: '2026-11-25',
-    time: '05:30 PM',
-    status: 'CONFIRMED',
-    notes: 'Muhurtham look trial with Meenakshi. Saree draping with pleated pallu.',
-    paymentStatus: 'PENDING',
-    amountPaid: '₹1,500',
-    pendingBalance: 3000
-  },
-  {
-    id: 'apt_today_06',
-    bookingRef: 'RMM-APT-TODAY-06',
-    customerId: 'cust_006',
-    customerName: 'Kalyani Sridhar',
-    customerPhone: '+91 98406 66778',
-    customerEmail: 'kalyani.s@gmail.com',
-    serviceId: 'serv-hair-keratin',
-    serviceName: 'Keratin Protein Hair Spa',
-    servicePrice: '₹2,800',
-    serviceDuration: '75 mins',
-    date: '2026-11-25',
-    time: '06:30 PM',
-    status: 'CONFIRMED',
-    notes: 'Deep moisture treatment for dry strands.',
-    paymentStatus: 'PENDING',
-    amountPaid: '₹0',
-    pendingBalance: 2800
-  }
-];
+// Appointments default empty (genuine records come from customer bookings or manual admin entries)
+const DEFAULT_APPOINTMENTS = [];
 
 // Seed tailoring orders
 const DEFAULT_TAILORING_ORDERS = [
@@ -577,13 +461,13 @@ export function calculateFinancialOverview({
     const prevSummary =
       prevRefYMD && normalizedPeriod !== 'all'
         ? calculateFinancialOverview({
-            invoices,
-            otherIncome,
-            expenses,
-            period: normalizedPeriod,
-            referenceDate: prevRefYMD,
-            includeInsights: false
-          })
+          invoices,
+          otherIncome,
+          expenses,
+          period: normalizedPeriod,
+          referenceDate: prevRefYMD,
+          includeInsights: false
+        })
         : null;
 
     // Insight 1: Income trend vs previous period (or all-time invoice average)
@@ -637,15 +521,15 @@ export function calculateFinancialOverview({
       insights.push(
         activeInvCount > 0
           ? {
-              id: 'income_trend',
-              tone: 'info',
-              text: `Invoice collections span ${activeInvCount} bills, averaging ₹${Math.round(invoiceIncome / activeInvCount).toLocaleString('en-IN')} per bill.`
-            }
+            id: 'income_trend',
+            tone: 'info',
+            text: `Invoice collections span ${activeInvCount} bills, averaging ₹${Math.round(invoiceIncome / activeInvCount).toLocaleString('en-IN')} per bill.`
+          }
           : {
-              id: 'income_trend',
-              tone: 'neutral',
-              text: 'No invoice income activity recorded yet.'
-            }
+            id: 'income_trend',
+            tone: 'neutral',
+            text: 'No invoice income activity recorded yet.'
+          }
       );
     }
 
@@ -805,18 +689,18 @@ export function calculateIncomeSectionData({
       Array.isArray(inv.transactions) && inv.transactions.length > 0
         ? inv.transactions
         : (() => {
-            const initAmt = Number(inv.amountReceived ?? inv.payment?.amountReceived ?? 0) || 0;
-            return initAmt > 0
-              ? [
-                  {
-                    id: `tx_${inv.id || invNum}_init`,
-                    date: invDate,
-                    amount: initAmt,
-                    method: inv.paymentMethod || inv.payment?.method || 'Cash'
-                  }
-                ]
-              : [];
-          })();
+          const initAmt = Number(inv.amountReceived ?? inv.payment?.amountReceived ?? 0) || 0;
+          return initAmt > 0
+            ? [
+              {
+                id: `tx_${inv.id || invNum}_init`,
+                date: invDate,
+                amount: initAmt,
+                method: inv.paymentMethod || inv.payment?.method || 'Cash'
+              }
+            ]
+            : [];
+        })();
 
     txs.forEach((tx, txIdx) => {
       const txAmt = Number(tx?.amount) || 0;
@@ -1107,6 +991,145 @@ export const adminDataService = {
     return getLocalItem(STORAGE_KEYS.APPOINTMENTS, DEFAULT_APPOINTMENTS);
   },
 
+  // Replace/sync appointments list without duplicates (by id or bookingRef)
+  setAppointments: (list) => {
+    const safeList = Array.isArray(list) ? list : [];
+    const seenIds = new Set();
+    const seenRefs = new Set();
+    const deduped = [];
+    for (const item of safeList) {
+      if (!item) continue;
+      const idKey = item.id ? String(item.id) : '';
+      const refKey = item.bookingRef ? String(item.bookingRef) : '';
+      if ((idKey && seenIds.has(idKey)) || (refKey && seenRefs.has(refKey))) {
+        continue;
+      }
+      if (idKey) seenIds.add(idKey);
+      if (refKey) seenRefs.add(refKey);
+      deduped.push(item);
+    }
+    setLocalItem(STORAGE_KEYS.APPOINTMENTS, deduped);
+    return deduped;
+  },
+
+  // Add a manual appointment (saved directly as CONFIRMED)
+  addManualAppointment: (payload) => {
+    const list = adminDataService.getAppointments();
+    const nowIso = new Date().toISOString();
+    const id = payload.id || ('apt_man_' + Date.now() + '_' + Math.floor(Math.random() * 1000));
+    const bookingRef = payload.bookingRef || ('RMM-MAN-' + Math.floor(100000 + Math.random() * 900000));
+    const newAppt = {
+      id,
+      bookingRef,
+      source: 'MANUAL',
+      customerId: `cust_${String(payload.customerPhone || payload.customerName || id).toLowerCase().replace(/\s+/g, '')}`,
+      customerName: String(payload.customerName || '').trim(),
+      customerPhone: String(payload.customerPhone || '').trim(),
+      customerEmail: String(payload.customerEmail || '').trim(),
+      serviceId: payload.serviceId || '',
+      serviceName: String(payload.serviceName || '').trim(),
+      servicePrice: payload.servicePrice || '',
+      serviceDuration: payload.serviceDuration || '',
+      date: String(payload.date || '').trim(),
+      time: String(payload.time || '').trim(),
+      status: 'CONFIRMED',
+      notes: String(payload.notes || '').trim(),
+      createdAt: nowIso,
+      updatedAt: nowIso
+    };
+    const filtered = list.filter((a) => a.id !== id && a.bookingRef !== bookingRef);
+    const next = [newAppt, ...filtered];
+    setLocalItem(STORAGE_KEYS.APPOINTMENTS, next);
+    return newAppt;
+  },
+
+  // Update an existing appointment in place
+  updateAppointment: (id, updates) => {
+    const list = adminDataService.getAppointments();
+    const idx = list.findIndex((a) => a.id === id);
+    if (idx === -1) return null;
+    list[idx] = {
+      ...list[idx],
+      ...updates,
+      updatedAt: new Date().toISOString()
+    };
+    setLocalItem(STORAGE_KEYS.APPOINTMENTS, list);
+    return list[idx];
+  },
+
+  // Delete an appointment by id
+  deleteAppointment: (id) => {
+    const list = adminDataService.getAppointments();
+    const next = list.filter((a) => a.id !== id);
+    setLocalItem(STORAGE_KEYS.APPOINTMENTS, next);
+    return next;
+  },
+
+  // Get saved admin services (optionally filtered by category slug or name; no dummy records)
+  getServices: (categoryFilter = '') => {
+    const list = getLocalItem(STORAGE_KEYS.SERVICES, []);
+    const safeList = Array.isArray(list) ? list : [];
+    if (!categoryFilter) return safeList;
+    const target = String(categoryFilter).trim().toLowerCase();
+    return safeList.filter(
+      (s) =>
+        String(s?.categorySlug || '').trim().toLowerCase() === target ||
+        String(s?.category || '').trim().toLowerCase() === target
+    );
+  },
+
+  // Sync/replace saved admin services
+  setServices: (list) => {
+    const safeList = Array.isArray(list) ? list : [];
+    setLocalItem(STORAGE_KEYS.SERVICES, safeList);
+    return safeList;
+  },
+
+  // Add a service under a category (deduplicated by id)
+  addService: (payload) => {
+    const list = adminDataService.getServices();
+    const nowIso = new Date().toISOString();
+    const id = payload.id || ('svc_' + Date.now() + '_' + Math.floor(Math.random() * 1000));
+    const newSvc = {
+      id,
+      categorySlug: String(payload.categorySlug || '').trim(),
+      category: String(payload.category || '').trim(),
+      name: String(payload.name || '').trim(),
+      price: String(payload.price || '').trim(),
+      duration: String(payload.duration || '').trim(),
+      createdAt: nowIso,
+      updatedAt: nowIso
+    };
+    const filtered = list.filter((s) => s.id !== id);
+    const next = [newSvc, ...filtered];
+    setLocalItem(STORAGE_KEYS.SERVICES, next);
+    return newSvc;
+  },
+
+  // Update an existing service in place without creating duplicates
+  updateService: (id, updates) => {
+    const list = adminDataService.getServices();
+    const idx = list.findIndex((s) => s.id === id);
+    if (idx === -1) return null;
+    list[idx] = {
+      ...list[idx],
+      name: updates.name !== undefined ? String(updates.name).trim() : list[idx].name,
+      price: updates.price !== undefined ? String(updates.price).trim() : list[idx].price,
+      duration: updates.duration !== undefined ? String(updates.duration).trim() : list[idx].duration,
+      updatedAt: new Date().toISOString()
+    };
+    setLocalItem(STORAGE_KEYS.SERVICES, list);
+    return list[idx];
+  },
+
+  // Delete a service by id (preserves historical appointments and invoices)
+  deleteService: (id) => {
+    const list = adminDataService.getServices();
+    const next = list.filter((s) => s.id !== id);
+    setLocalItem(STORAGE_KEYS.SERVICES, next);
+    return next;
+  },
+
   // Get all orders (tailoring & product)
   getOrders: () => {
     return getLocalItem(STORAGE_KEYS.ORDERS, DEFAULT_TAILORING_ORDERS);
@@ -1329,19 +1352,89 @@ export const adminDataService = {
     return list.find((inv) => inv.invoiceNumber === invoiceNumber) || null;
   },
 
-  // Generate unique invoice number automatically (RMM-INV-XXXX)
-  generateInvoiceNumber: () => {
-    const list = getLocalItem('rmm_admin_invoices', []);
-    const seq = String(list.length + 1001).padStart(4, '0');
-    return `RMM-INV-${seq}`;
+  // Get Business Settings (Business Profile, GST Settings, Invoice Settings, Payment Settings)
+  getBusinessSettings: () => {
+    const defaults = {
+      profile: {
+        businessName: 'Riha Mirror Magic',
+        phone: '+91 99946 12038',
+        email: 'admin@rihamirrormagic.com',
+        address: 'Chennai, Tamil Nadu',
+        logo: '/assets/images/logo.png'
+      },
+      gst: {
+        gstin: '',
+        gstApplicable: false,
+        cgstPercent: '9',
+        sgstPercent: '9'
+      },
+      invoice: {
+        invoicePrefix: 'RMM-INV-',
+        nextInvoiceSeq: 1001
+      },
+      payment: {
+        acceptedMethods: { Cash: true, UPI: true, Cheque: true },
+        defaultMethod: 'Cash',
+        upiId: ''
+      }
+    };
+    const stored = getLocalItem(STORAGE_KEYS.BUSINESS_SETTINGS, defaults);
+    return {
+      profile: { ...defaults.profile, ...(stored?.profile || {}) },
+      gst: {
+        ...defaults.gst,
+        ...(stored?.billing ? {
+          gstApplicable: stored.billing.gstApplicable,
+          cgstPercent: stored.billing.cgstPercent,
+          sgstPercent: stored.billing.sgstPercent
+        } : {}),
+        ...(stored?.gst || {})
+      },
+      invoice: {
+        ...defaults.invoice,
+        ...(stored?.billing ? {
+          invoicePrefix: stored.billing.invoicePrefix,
+          nextInvoiceSeq: stored.billing.nextInvoiceSeq
+        } : {}),
+        ...(stored?.invoice || {})
+      },
+      payment: {
+        ...defaults.payment,
+        ...(stored?.payment || {}),
+        acceptedMethods: {
+          ...defaults.payment.acceptedMethods,
+          ...(stored?.payment?.acceptedMethods || {})
+        }
+      }
+    };
   },
 
-  // Save or update an invoice without creating duplicates
+  saveBusinessSettings: (nextSettings) => {
+    setLocalItem(STORAGE_KEYS.BUSINESS_SETTINGS, nextSettings);
+    return nextSettings;
+  },
+
+  // Generate unique sequential invoice number automatically using Invoice Settings prefix & next number
+  generateInvoiceNumber: () => {
+    const list = getLocalItem('rmm_admin_invoices', []);
+    const existingNumbers = new Set(
+      (Array.isArray(list) ? list : []).map((inv) => String(inv?.invoiceNumber || '').trim())
+    );
+    const biz = adminDataService.getBusinessSettings();
+    const prefix = String(biz?.invoice?.invoicePrefix || 'RMM-INV-').trim() || 'RMM-INV-';
+    let seqNum = Math.max(1, Math.floor(Number(biz?.invoice?.nextInvoiceSeq) || 1001));
+    while (existingNumbers.has(`${prefix}${String(seqNum).padStart(4, '0')}`)) {
+      seqNum += 1;
+    }
+    return `${prefix}${String(seqNum).padStart(4, '0')}`;
+  },
+
+  // Save or update an invoice without creating duplicates or overwriting other saved invoices
   saveInvoice: (invoiceData) => {
     const list = getLocalItem('rmm_admin_invoices', []);
-    const existingIndex = list.findIndex(
-      (inv) => (invoiceData.id && inv.id === invoiceData.id) || (invoiceData.invoiceNumber && inv.invoiceNumber === invoiceData.invoiceNumber)
-    );
+    const existingIndex = invoiceData.id
+      ? list.findIndex((inv) => inv.id === invoiceData.id)
+      : -1;
 
     if (existingIndex !== -1) {
       list[existingIndex] = {
@@ -1352,15 +1445,40 @@ export const adminDataService = {
       setLocalItem('rmm_admin_invoices', list);
       return list[existingIndex];
     } else {
+      const existingNumbers = new Set(
+        list.map((inv) => String(inv?.invoiceNumber || '').trim())
+      );
+      let candidateNumber = String(invoiceData.invoiceNumber || '').trim();
+      if (!candidateNumber || existingNumbers.has(candidateNumber)) {
+        candidateNumber = adminDataService.generateInvoiceNumber();
+      }
       const newInvoice = {
         ...invoiceData,
         id: invoiceData.id || `inv_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-        invoiceNumber: invoiceData.invoiceNumber || adminDataService.generateInvoiceNumber(),
+        invoiceNumber: candidateNumber,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
       list.push(newInvoice);
       setLocalItem('rmm_admin_invoices', list);
+
+      // Advance Next Invoice Number in Invoice Settings automatically
+      const biz = adminDataService.getBusinessSettings();
+      const prefix = String(biz?.invoice?.invoicePrefix || 'RMM-INV-').trim() || 'RMM-INV-';
+      if (candidateNumber.startsWith(prefix)) {
+        const parsedSuffix = parseInt(candidateNumber.slice(prefix.length), 10);
+        const curNext = Math.max(1, Math.floor(Number(biz?.invoice?.nextInvoiceSeq) || 1001));
+        if (!Number.isNaN(parsedSuffix) && parsedSuffix >= curNext) {
+          adminDataService.saveBusinessSettings({
+            ...biz,
+            invoice: {
+              ...biz.invoice,
+              nextInvoiceSeq: parsedSuffix + 1
+            }
+          });
+        }
+      }
+
       return newInvoice;
     }
   },
@@ -1815,7 +1933,7 @@ export const adminDataService = {
     const category = String(updatedData?.category ?? list[idx].category ?? 'Skin Care').trim();
     const priceNum = Number(
       updatedData?.sellingPrice ??
-        (String(list[idx].unitPrice || '').replace(/[^0-9.]/g, '') || 0)
+      (String(list[idx].unitPrice || '').replace(/[^0-9.]/g, '') || 0)
     );
     const initialStock = Math.max(0, Math.floor(Number(updatedData?.initialStock ?? list[idx].initialStock ?? list[idx].stock ?? 0) || 0));
     if (!name || isNaN(priceNum) || priceNum < 0) return null;

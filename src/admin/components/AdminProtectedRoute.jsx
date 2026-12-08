@@ -2,8 +2,8 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAdminAuth } from '../context/AdminAuthContext';
 
-export default function AdminProtectedRoute({ children, ownerOnly = false }) {
-  const { isAuthenticated, isOwner, loading } = useAdminAuth();
+export default function AdminProtectedRoute({ children, ownerOnly = false, requiredPermission = null }) {
+  const { isAuthenticated, isOwner, hasPermission, loading } = useAdminAuth();
   const location = useLocation();
 
   if (loading) {
@@ -19,7 +19,7 @@ export default function AdminProtectedRoute({ children, ownerOnly = false }) {
     return <Navigate to="/admin/login" state={{ from: location }} replace />;
   }
 
-  if (ownerOnly && !isOwner) {
+  if ((ownerOnly && !isOwner) || (requiredPermission && !isOwner && !hasPermission(requiredPermission))) {
     // Role-based protection: Staff cannot access owner-only pages
     return (
       <div className="admin-restricted-page">

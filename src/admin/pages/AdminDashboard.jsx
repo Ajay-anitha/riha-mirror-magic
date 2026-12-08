@@ -5,17 +5,35 @@ import { adminDataService } from '../services/adminDataService';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const { role, isOwner } = useAdminAuth();
+  const { adminUser, role, isOwner } = useAdminAuth();
 
   // Selected date for attendance & dashboard metrics (defaults to today)
   const [selectedDate, setSelectedDate] = useState('2026-11-25');
   const [dashboardData, setDashboardData] = useState(null);
 
-  // Load actual database metrics dynamically
+  // Load actual database metrics dynamically and sync appointments from backend
   useEffect(() => {
     const data = adminDataService.getDashboardData(selectedDate, role);
     setDashboardData(data);
-  }, [selectedDate, role]);
+
+    let active = true;
+    if (adminUser?.token) {
+      fetch('/api/admin/appointments', {
+        headers: { Authorization: `Bearer ${adminUser.token}` }
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((res) => {
+          if (active && res && Array.isArray(res.appointments)) {
+            adminDataService.setAppointments(res.appointments);
+            setDashboardData(adminDataService.getDashboardData(selectedDate, role));
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [selectedDate, role, adminUser?.token]);
 
   if (!dashboardData) {
     return <div className="admin-loading-screen"><div className="admin-spinner" /></div>;
@@ -30,7 +48,7 @@ export default function AdminDashboard() {
         <h1 className="admin-page-title">Operations Dashboard</h1>
       </div>
 
-      {/* 1. Four Compact, Clickable Summary Cards (Direct navigation, no separate Open buttons) */}
+      {/* 1. Four Compact, Clickable Summary Cards */}
       <section className="admin-summary-grid" aria-label="Key Performance Indicators">
         {/* Card 1: Today's Appointments */}
         <div
@@ -61,10 +79,10 @@ export default function AdminDashboard() {
         {/* Card 2: Active Tailoring Orders */}
         <div
           className="admin-summary-card"
-          onClick={() => navigate('/admin/tailoring')}
+          onClick={() => navigate('/admin/billing/invoices')}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/tailoring')}
+          onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/billing/invoices')}
           aria-label="View Active Tailoring Orders"
         >
           <div className="admin-summary-card-top">
@@ -81,13 +99,13 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Card 3: Customers Served Today (Counts only completed visits, no double counting) */}
+        {/* Card 3: Customers Served Today */}
         <div
           className="admin-summary-card"
-          onClick={() => navigate('/admin/customers')}
+          onClick={() => navigate('/admin/appointments')}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/customers')}
+          onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/appointments')}
           aria-label="View Customers Served Today"
         >
           <div className="admin-summary-card-top">
@@ -106,13 +124,13 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Card 4: Pending Payments (Includes unpaid & partially paid balances) */}
+        {/* Card 4: Pending Payments */}
         <div
           className="admin-summary-card"
-          onClick={() => navigate('/admin/payments')}
+          onClick={() => navigate('/admin/billing/payments?status=pending')}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/payments')}
+          onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/billing/payments?status=pending')}
           aria-label="View Pending Payments"
         >
           <div className="admin-summary-card-top">
@@ -135,7 +153,7 @@ export default function AdminDashboard() {
 
       {/* 2. Split Section: Important Alerts & Owner Staff Attendance */}
       <div className="admin-dashboard-split-grid">
-        {/* Left: Important Alerts (Automatically Prioritized, Independent Scroll) */}
+        {/* Left: Important Alerts */}
         <section className="admin-panel-card admin-dashboard-alerts-card" aria-label="Important Alerts">
           <div className="admin-panel-card-header">
             <h2 className="admin-section-title" style={{ margin: 0 }}>Important Alerts</h2>
@@ -187,7 +205,6 @@ export default function AdminDashboard() {
             )}
           </div>
 
-          {/* Role Check: Only the Owner can record, edit or view staff attendance */}
           {isOwner ? (
             <div
               className="admin-attendance-clickable-box"
@@ -228,7 +245,6 @@ export default function AdminDashboard() {
               )}
             </div>
           ) : (
-            /* Staff Mode: Restricted */
             <div className="admin-attendance-restricted-card">
               <span className="admin-restricted-tag">Owner Permission Required</span>
               <p className="admin-restricted-notice-text">
@@ -241,4 +257,3 @@ export default function AdminDashboard() {
     </div>
   );
 }
-

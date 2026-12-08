@@ -37,7 +37,7 @@ function formatINR(amount) {
   return num < 0 ? `-₹${absFormatted}` : `₹${absFormatted}`;
 }
 
-export default function AdminFinanceProfitLoss() {
+export default function AdminFinanceProfitLoss({ embedded = false }) {
   const { isOwner, adminUser } = useAdminAuth();
 
   const [selectedPeriod, setSelectedPeriod] = useState(() => {
@@ -138,15 +138,17 @@ export default function AdminFinanceProfitLoss() {
         : 'YYYY-MM-DD';
 
   return (
-    <div className="admin-page-view admin-finance-page">
-      <div className="admin-page-header" style={{ marginBottom: '0.85rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Link to="/admin/finance" className="admin-back-btn" aria-label="←">
-            ←
-          </Link>
-          <h1 className="admin-page-title">Profit &amp; Loss</h1>
+    <div className={embedded ? '' : 'admin-page-view admin-finance-page'}>
+      {!embedded && (
+        <div className="admin-page-header" style={{ marginBottom: '0.85rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <Link to="/admin/finance" className="admin-back-btn" aria-label="←">
+              ←
+            </Link>
+            <h1 className="admin-page-title">Profit &amp; Loss</h1>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Period Selector + Contextual Date Selector */}
       <div className="admin-period-selector-wrap">

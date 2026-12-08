@@ -26,7 +26,7 @@ function getIndicatorInfo(status) {
   return { code: '—', cls: 'unmarked', title: 'Not Marked' };
 }
 
-export default function AdminStaffAttendance() {
+export default function AdminStaffAttendance({ embedded = false }) {
   const { isOwner, adminUser } = useAdminAuth();
 
   const todayYMD = formatLocalDateYMD();
@@ -328,15 +328,17 @@ export default function AdminStaffAttendance() {
   const dayNumbers = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
   return (
-    <div className="admin-page-view admin-finance-page">
-      <div className="admin-page-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Link to="/admin/staff" className="admin-back-btn" aria-label="←">
-            ←
-          </Link>
-          <h1 className="admin-page-title">Attendance Management</h1>
+    <div className={embedded ? '' : 'admin-page-view admin-finance-page'}>
+      {!embedded && (
+        <div className="admin-page-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <Link to="/admin/staff" className="admin-back-btn" aria-label="←">
+              ←
+            </Link>
+            <h1 className="admin-page-title">Attendance Management</h1>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Section 1: Attendance Summary (Today's Present, Absent, Half-day) */}
       <section className="admin-panel-card admin-income-section" aria-label="Attendance Summary">

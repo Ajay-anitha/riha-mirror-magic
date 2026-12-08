@@ -20,15 +20,18 @@ import AdminAllInvoices from './admin/pages/billing/AdminAllInvoices';
 import AdminBillingPayments from './admin/pages/billing/AdminBillingPayments';
 import AdminFinanceHome from './admin/pages/finance/AdminFinanceHome';
 import AdminFinanceOverview from './admin/pages/finance/AdminFinanceOverview';
-import AdminFinanceIncome from './admin/pages/finance/AdminFinanceIncome';
-import AdminFinanceExpenses from './admin/pages/finance/AdminFinanceExpenses';
-import AdminFinanceProfitLoss from './admin/pages/finance/AdminFinanceProfitLoss';
+import AdminFinanceWorkspace from './admin/pages/finance/AdminFinanceWorkspace';
 import AdminFinanceProductsStock from './admin/pages/finance/AdminFinanceProductsStock';
 import AdminStaffHome from './admin/pages/staff/AdminStaffHome';
-import AdminStaffOverview from './admin/pages/staff/AdminStaffOverview';
-import AdminStaffRecords from './admin/pages/staff/AdminStaffRecords';
-import AdminStaffAttendance from './admin/pages/staff/AdminStaffAttendance';
-import AdminStaffSalary from './admin/pages/staff/AdminStaffSalary';
+import AdminStaffDetails from './admin/pages/staff/AdminStaffDetails';
+import AdminStaffAttendanceSalary from './admin/pages/staff/AdminStaffAttendanceSalary';
+import AdminAppointments from './admin/pages/customers/AdminAppointments';
+import AdminServicesHome from './admin/pages/services/AdminServicesHome';
+import AdminServiceRecords from './admin/pages/services/AdminServiceRecords';
+import AdminSettingsHome from './admin/pages/settings/AdminSettingsHome';
+import AdminSettingsSection from './admin/pages/settings/AdminSettingsSection';
+import AdminAccountUsers from './admin/pages/settings/AdminAccountUsers';
+import AdminBusinessSettings from './admin/pages/settings/AdminBusinessSettings';
 import './styles/admin.css';
 
 // Helper to scroll to top automatically on route change
@@ -65,17 +68,31 @@ export default function App() {
             }
           >
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
-            <Route path="dashboard" element={<AdminDashboard />} />
+            <Route
+              path="dashboard"
+              element={
+                <AdminProtectedRoute requiredPermission="dashboard">
+                  <AdminDashboard />
+                </AdminProtectedRoute>
+              }
+            />
 
             {/* Category 2: Billing & Invoices (Three Sections) */}
-            <Route path="billing">
+            <Route
+              path="billing"
+              element={
+                <AdminProtectedRoute requiredPermission="billing">
+                  <Outlet />
+                </AdminProtectedRoute>
+              }
+            >
               <Route index element={<AdminBillingHome />} />
               <Route path="create" element={<AdminCreateBill />} />
               <Route path="invoices" element={<AdminAllInvoices />} />
               <Route path="payments" element={<AdminBillingPayments />} />
             </Route>
 
-            {/* Category 3: Financial Management (Owner-Only, Five Sections) */}
+            {/* Category 3: Financial Management (Owner-Only, Three Cards: Overview, Finance, Products & Stock) */}
             <Route
               path="finance"
               element={
@@ -86,23 +103,61 @@ export default function App() {
             >
               <Route index element={<AdminFinanceHome />} />
               <Route path="overview" element={<AdminFinanceOverview />} />
-              <Route path="income" element={<AdminFinanceIncome />} />
-              <Route path="expenses" element={<AdminFinanceExpenses />} />
-              <Route path="profit-loss" element={<AdminFinanceProfitLoss />} />
+              <Route path="finance" element={<AdminFinanceWorkspace initialTab="income" />} />
+              <Route path="income" element={<AdminFinanceWorkspace initialTab="income" />} />
+              <Route path="expenses" element={<AdminFinanceWorkspace initialTab="expenses" />} />
+              <Route path="profit-loss" element={<AdminFinanceWorkspace initialTab="profit-loss" />} />
               <Route path="products-stock" element={<AdminFinanceProductsStock />} />
               <Route path="*" element={<Navigate to="/admin/finance" replace />} />
             </Route>
 
-            {/* Category 4: Staff Management (Four Sections) */}
+            {/* Category 4: Staff Management (Two Cards: Staff Details & Attendance & Salary) */}
             <Route path="staff">
-              <Route index element={<AdminStaffHome />} />
-              <Route path="overview" element={<AdminStaffOverview />} />
-              <Route path="records" element={<AdminStaffRecords />} />
+              <Route
+                index
+                element={
+                  <AdminProtectedRoute requiredPermission="staffDetails">
+                    <AdminStaffHome />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="details"
+                element={
+                  <AdminProtectedRoute requiredPermission="staffDetails">
+                    <AdminStaffDetails />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="overview"
+                element={
+                  <AdminProtectedRoute requiredPermission="staffDetails">
+                    <AdminStaffDetails />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="records"
+                element={
+                  <AdminProtectedRoute requiredPermission="staffDetails">
+                    <AdminStaffDetails />
+                  </AdminProtectedRoute>
+                }
+              />
+              <Route
+                path="attendance-salary"
+                element={
+                  <AdminProtectedRoute ownerOnly>
+                    <AdminStaffAttendanceSalary initialTab="attendance" />
+                  </AdminProtectedRoute>
+                }
+              />
               <Route
                 path="attendance"
                 element={
                   <AdminProtectedRoute ownerOnly>
-                    <AdminStaffAttendance />
+                    <AdminStaffAttendanceSalary initialTab="attendance" />
                   </AdminProtectedRoute>
                 }
               />
@@ -110,11 +165,52 @@ export default function App() {
                 path="salary"
                 element={
                   <AdminProtectedRoute ownerOnly>
-                    <AdminStaffSalary />
+                    <AdminStaffAttendanceSalary initialTab="salary" />
                   </AdminProtectedRoute>
                 }
               />
               <Route path="*" element={<Navigate to="/admin/staff" replace />} />
+            </Route>
+
+            {/* Category 5: Appointments (Direct Navigation) */}
+            <Route
+              path="appointments"
+              element={
+                <AdminProtectedRoute requiredPermission="appointments">
+                  <AdminAppointments />
+                </AdminProtectedRoute>
+              }
+            />
+            <Route path="customers/*" element={<Navigate to="/admin/appointments" replace />} />
+
+            {/* Category 6: Services Management */}
+            <Route
+              path="services"
+              element={
+                <AdminProtectedRoute requiredPermission="servicesView">
+                  <Outlet />
+                </AdminProtectedRoute>
+              }
+            >
+              <Route index element={<AdminServicesHome />} />
+              <Route path=":categorySlug" element={<AdminServiceRecords />} />
+              <Route path="*" element={<Navigate to="/admin/services" replace />} />
+            </Route>
+
+            {/* Category 7: Settings (Owner-Only) */}
+            <Route
+              path="settings"
+              element={
+                <AdminProtectedRoute ownerOnly>
+                  <Outlet />
+                </AdminProtectedRoute>
+              }
+            >
+              <Route index element={<AdminSettingsHome />} />
+              <Route path="accounts" element={<AdminAccountUsers />} />
+              <Route path="business" element={<AdminBusinessSettings />} />
+              <Route path=":sectionSlug" element={<AdminSettingsSection />} />
+              <Route path="*" element={<Navigate to="/admin/settings" replace />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />

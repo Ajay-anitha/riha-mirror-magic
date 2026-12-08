@@ -1,16 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { adminDataService, formatLocalDateYMD } from '../../services/adminDataService';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import AdminCalendarPopup from '../../components/AdminCalendarPopup';
 
 export default function AdminBillingPayments() {
+  const location = useLocation();
+
   // Invoices list and active selection
   const [invoices, setInvoices] = useState([]);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
 
   // Exactly four search controls in one horizontal row + clickable summary card status filter
-  const [statusFilter, setStatusFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('status') === 'pending' ? 'Pending' : 'All';
+  });
   const [invoiceIdQuery, setInvoiceIdQuery] = useState('');
   const [dateQuery, setDateQuery] = useState('');
   const [customerQuery, setCustomerQuery] = useState('');
@@ -212,9 +217,20 @@ export default function AdminBillingPayments() {
     setDeletingInvoice(null);
   };
 
-  // Record payment form state
+  // Record payment form state (uses enabled payment methods from Business Settings)
+  const bizPaymentSettings = adminDataService.getBusinessSettings
+    ? adminDataService.getBusinessSettings()?.payment
+    : null;
+  const enabledPayMethods = ['Cash', 'UPI', 'Cheque'].filter((m) =>
+    bizPaymentSettings?.acceptedMethods ? bizPaymentSettings.acceptedMethods[m] !== false : true
+  );
+  const recordPaymentOptions = enabledPayMethods.length > 0 ? enabledPayMethods : ['Cash', 'UPI', 'Cheque'];
+
   const [payAmount, setPayAmount] = useState('');
-  const [payMethod, setPayMethod] = useState('Cash');
+  const [payMethod, setPayMethod] = useState(() => {
+    const def = bizPaymentSettings?.defaultMethod || 'Cash';
+    return recordPaymentOptions.includes(def) ? def : recordPaymentOptions[0];
+  });
   const [payError, setPayError] = useState('');
   const [paySuccess, setPaySuccess] = useState('');
 
@@ -282,7 +298,11 @@ export default function AdminBillingPayments() {
   // Filter invoices instantly across summary status card + all 4 controls (independently or together)
   const filteredInvoices = invoices.filter((inv) => {
     const invStatus = (inv.payment?.status || inv.paymentStatus || 'Unpaid').trim().toLowerCase();
-    const matchesStatus = statusFilter === 'All' || invStatus === statusFilter.toLowerCase();
+    const matchesStatus =
+      statusFilter === 'All' ||
+      (statusFilter === 'Pending'
+        ? invStatus === 'unpaid' || invStatus === 'partially paid'
+        : invStatus === statusFilter.toLowerCase());
 
     const matchesId = !invoiceIdQuery.trim() ||
       (inv.invoiceNumber || '').toLowerCase().includes(invoiceIdQuery.trim().toLowerCase());
@@ -631,9 +651,11 @@ export default function AdminBillingPayments() {
                         value={payMethod}
                         onChange={(e) => setPayMethod(e.target.value)}
                       >
-                        <option value="Cash">Cash</option>
-                        <option value="UPI">UPI</option>
-                        <option value="Cheque">Cheque</option>
+                        {recordPaymentOptions.map((method) => (
+                          <option key={method} value={method}>
+                            {method}
+                          </option>
+                        ))}
                       </select>
                     </div>
 

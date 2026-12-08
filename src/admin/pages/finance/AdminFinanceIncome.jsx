@@ -36,7 +36,7 @@ function formatINR(amount) {
   return `₹${Math.abs(num).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 }
 
-export default function AdminFinanceIncome() {
+export default function AdminFinanceIncome({ embedded = false }) {
   const { isOwner, adminUser } = useAdminAuth();
 
   const [selectedPeriod, setSelectedPeriod] = useState(() => {
@@ -263,15 +263,17 @@ export default function AdminFinanceIncome() {
   const { summary, records } = incomeData;
 
   return (
-    <div className="admin-page-view admin-finance-page">
-      <div className="admin-page-header" style={{ marginBottom: '0.85rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Link to="/admin/finance" className="admin-back-btn" aria-label="←">
-            ←
-          </Link>
-          <h1 className="admin-page-title">Income</h1>
+    <div className={embedded ? '' : 'admin-page-view admin-finance-page'}>
+      {!embedded && (
+        <div className="admin-page-header" style={{ marginBottom: '0.85rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <Link to="/admin/finance" className="admin-back-btn" aria-label="←">
+              ←
+            </Link>
+            <h1 className="admin-page-title">Income</h1>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Period & Date Filter Bar */}
       <div className="admin-period-selector-wrap" style={{ marginBottom: '1.15rem' }}>
@@ -395,7 +397,7 @@ export default function AdminFinanceIncome() {
           Income Records
         </h2>
         {records.length > 0 ? (
-          <div className="admin-payments-table-wrap">
+          <div className="admin-payments-table-wrap admin-expense-records-scroll">
             <table className="admin-payments-table">
               <thead>
                 <tr>
@@ -552,25 +554,24 @@ export default function AdminFinanceIncome() {
               </select>
             </div>
 
-            <div className="admin-other-income-notes">
-              <label className="admin-form-label" htmlFor="other-income-notes">
-                Notes (Optional)
-              </label>
-              <input
-                id="other-income-notes"
-                type="text"
-                className="admin-form-input"
-                placeholder="Optional details..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
+            <div className="admin-other-income-notes admin-notes-submit-row">
+              <div className="admin-notes-submit-input">
+                <label className="admin-form-label" htmlFor="other-income-notes">
+                  Notes (Optional)
+                </label>
+                <input
+                  id="other-income-notes"
+                  type="text"
+                  className="admin-form-input"
+                  placeholder="Optional details..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="admin-btn admin-btn-primary" style={{ flexShrink: 0 }}>
+                Save Other Income
+              </button>
             </div>
-          </div>
-
-          <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end' }}>
-            <button type="submit" className="admin-btn admin-btn-primary">
-              Save Other Income
-            </button>
           </div>
         </form>
       </section>

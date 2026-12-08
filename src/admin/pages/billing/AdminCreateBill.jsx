@@ -9,14 +9,35 @@ export default function AdminCreateBill() {
   const [screen, setScreen] = useState('entry');
 
   // ---------------------------------------------------------------------------
-  // Bill Configuration State
+  // Bill Configuration State (initialized from Business Settings)
   // ---------------------------------------------------------------------------
+  const initialBizSettings = adminDataService.getBusinessSettings
+    ? adminDataService.getBusinessSettings()
+    : null;
+  const acceptedPaymentMethods = ['Cash', 'UPI', 'Cheque'].filter((m) =>
+    initialBizSettings?.payment?.acceptedMethods
+      ? initialBizSettings.payment.acceptedMethods[m] !== false
+      : true
+  );
+  const availablePaymentOptions =
+    acceptedPaymentMethods.length > 0 ? acceptedPaymentMethods : ['Cash', 'UPI', 'Cheque'];
+
   const [selectedCategories, setSelectedCategories] = useState(['beauty']);
   const [hasDiscount, setHasDiscount] = useState('NO');
   const [discountPercent, setDiscountPercent] = useState('');
-  const [hasGstBeauty, setHasGstBeauty] = useState('NO');
-  const [cgstPercent, setCgstPercent] = useState('');
-  const [sgstPercent, setSgstPercent] = useState('');
+  const [hasGstBeauty, setHasGstBeauty] = useState(
+    initialBizSettings?.gst?.gstApplicable ? 'YES' : 'NO'
+  );
+  const [cgstPercent, setCgstPercent] = useState(
+    initialBizSettings?.gst?.gstApplicable
+      ? String(initialBizSettings.gst.cgstPercent || '')
+      : ''
+  );
+  const [sgstPercent, setSgstPercent] = useState(
+    initialBizSettings?.gst?.gstApplicable
+      ? String(initialBizSettings.gst.sgstPercent || '')
+      : ''
+  );
   const [configError, setConfigError] = useState('');
 
   // ---------------------------------------------------------------------------
@@ -52,8 +73,11 @@ export default function AdminCreateBill() {
   const [savedInvoiceId, setSavedInvoiceId] = useState(null);
   const [savedInvoiceNumber, setSavedInvoiceNumber] = useState(null);
 
-  // Payment Details State (Cash, UPI, Cheque)
-  const [paymentMethod, setPaymentMethod] = useState('Cash');
+  // Payment Details State (Cash, UPI, Cheque from Business Settings)
+  const [paymentMethod, setPaymentMethod] = useState(() => {
+    const def = initialBizSettings?.payment?.defaultMethod || 'Cash';
+    return availablePaymentOptions.includes(def) ? def : availablePaymentOptions[0];
+  });
   const [amountReceived, setAmountReceived] = useState('');
 
   // Load existing customers for search & generate unique invoice number
@@ -1151,9 +1175,11 @@ Ph: +91 99946 12038`;
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value)}
                   >
-                    <option value="Cash">Cash</option>
-                    <option value="UPI">UPI</option>
-                    <option value="Cheque">Cheque</option>
+                    {availablePaymentOptions.map((method) => (
+                      <option key={method} value={method}>
+                        {method}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1356,7 +1382,7 @@ Ph: +91 99946 12038`;
             <div className="admin-invoice-a4-header">
               <div className="admin-invoice-brand-left">
                 <img
-                  src="/assets/images/logo-original.jpg"
+                  src={initialBizSettings?.profile?.logo || '/assets/images/logo-original.jpg'}
                   onError={(e) => {
                     e.target.onerror = null;
                     e.target.src = '/assets/images/logo.jpg';
@@ -1365,8 +1391,12 @@ Ph: +91 99946 12038`;
                   className="admin-invoice-logo"
                 />
                 <div>
-                  <div className="admin-invoice-brand-title">RIHA MIRROR MAGIC</div>
-                  <div className="admin-invoice-brand-sub">Ph: +91 99946 12038</div>
+                  <div className="admin-invoice-brand-title">
+                    {(initialBizSettings?.profile?.businessName || 'Riha Mirror Magic').toUpperCase()}
+                  </div>
+                  <div className="admin-invoice-brand-sub">
+                    Ph: {initialBizSettings?.profile?.phone || '+91 99946 12038'}
+                  </div>
                 </div>
               </div>
 
@@ -1483,17 +1513,21 @@ Ph: +91 99946 12038`;
           <div className="admin-print-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <img
-                src="/assets/images/logo-original.jpg"
+                src={initialBizSettings?.profile?.logo || '/assets/images/logo-original.jpg'}
                 onError={(e) => {
                   e.target.onerror = null;
                   e.target.src = '/assets/images/logo.jpg';
                 }}
                 alt="Logo"
-                style={{ width: '44px', height: '44px', borderRadius: '6px', objectFit: 'cover' }}
+                className="admin-invoice-logo"
               />
               <div>
-                <div className="admin-print-brand">RIHA MIRROR MAGIC</div>
-                <div className="admin-print-sub">Ph: +91 99946 12038</div>
+                <div className="admin-print-brand">
+                  {(initialBizSettings?.profile?.businessName || 'Riha Mirror Magic').toUpperCase()}
+                </div>
+                <div className="admin-print-sub">
+                  Ph: {initialBizSettings?.profile?.phone || '+91 99946 12038'}
+                </div>
               </div>
             </div>
             <div className="admin-print-meta">

@@ -1,0 +1,67 @@
+{
+  "appearance": {
+    "pageBackground": "#F4F7FB",
+    "sidebarBackground": "#17243A",
+    "headerBackground": "#FFFFFF",
+    "cardBackground": "#FFFFFF",
+    "buttonColor": "#356AE6",
+    "borderColor": "#E1E7EF",
+    "headingTextColor": "#17243A",
+    "bodyTextColor": "#4A5568",
+    "fontFamily": "Inter",
+    "textSizeScale": "normal"
+  },
+  "layout": {
+    "cardShape": "rounded",
+    "cardPadding": "normal",
+    "sectionSpacing": "normal",
+    "cardAlignment": "left",
+    "gridDensity": "standard"
+  },
+  "structure": {
+    "showCardSubtext": true,
+    "showTableBorders": true,
+    "showQuickShortcuts": false,
+    "quickShortcuts": [
+      "billing",
+      "appointments",
+      "services"
+    ],
+    "sidebarOrder": [
+      "dashboard",
+      "billing",
+      "finance",
+      "staff",
+      "appointments",
+      "services",
+      "settings"
+    ]
+  },
+  "dashboard": {
+    "cardOrder": [
+      "todayAppointments",
+      "activeTailoring",
+      "customersServed",
+      "pendingPayments"
+    ],
+    "visibleCards": {
+      "todayAppointments": true,
+      "activeTailoring": true,
+      "customersServed": true,
+      "pendingPayments": true
+    },
+    "sectionOrder": [
+      "summary",
+      "quickShortcuts",
+      "attendance",
+      "alerts"
+    ],
+    "visibleSections": {
+      "summary": true,
+      "quickShortcuts": false,
+      "attendance": true,
+      "alerts": true
+    }
+  },
+  "updatedAt": "2026-12-01T18:58:41.013Z"
+}

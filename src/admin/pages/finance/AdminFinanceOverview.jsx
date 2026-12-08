@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { adminDataService } from '../../services/adminDataService';
 import AdminCalendarPopup from '../../components/AdminCalendarPopup';
 
@@ -54,6 +54,7 @@ function formatINR(amount) {
 }
 
 export default function AdminFinanceOverview() {
+  const navigate = useNavigate();
   const [selectedPeriod, setSelectedPeriod] = useState(() => {
     try {
       const saved = localStorage.getItem(PERIOD_STORAGE_KEY);
@@ -229,7 +230,19 @@ export default function AdminFinanceOverview() {
         className="admin-summary-grid admin-finance-overview-grid"
         aria-label="Financial Overview Summary"
       >
-        <article className="admin-summary-card admin-finance-summary-card">
+        <article
+          className="admin-summary-card admin-finance-summary-card admin-finance-summary-clickable"
+          role="button"
+          tabIndex={0}
+          aria-label="Open Income in Finance"
+          onClick={() => navigate('/admin/finance/finance?tab=income')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/admin/finance/finance?tab=income');
+            }
+          }}
+        >
           <div className="admin-summary-card-top">
             <span className="admin-card-title">Total Income</span>
             <div className="admin-summary-icon-wrap blue" aria-hidden="true">
@@ -244,7 +257,19 @@ export default function AdminFinanceOverview() {
           </div>
         </article>
 
-        <article className="admin-summary-card admin-finance-summary-card">
+        <article
+          className="admin-summary-card admin-finance-summary-card admin-finance-summary-clickable"
+          role="button"
+          tabIndex={0}
+          aria-label="Open Expenses in Finance"
+          onClick={() => navigate('/admin/finance/finance?tab=expenses')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/admin/finance/finance?tab=expenses');
+            }
+          }}
+        >
           <div className="admin-summary-card-top">
             <span className="admin-card-title">Total Expenses</span>
             <div className="admin-summary-icon-wrap navy" aria-hidden="true">
@@ -259,7 +284,19 @@ export default function AdminFinanceOverview() {
           </div>
         </article>
 
-        <article className="admin-summary-card admin-finance-summary-card">
+        <article
+          className="admin-summary-card admin-finance-summary-card admin-finance-summary-clickable"
+          role="button"
+          tabIndex={0}
+          aria-label="Open Profit & Loss in Finance"
+          onClick={() => navigate('/admin/finance/finance?tab=profit-loss')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/admin/finance/finance?tab=profit-loss');
+            }
+          }}
+        >
           <div className="admin-summary-card-top">
             <span className="admin-card-title">Profit/Loss</span>
             <div
@@ -283,7 +320,19 @@ export default function AdminFinanceOverview() {
           </div>
         </article>
 
-        <article className="admin-summary-card admin-finance-summary-card">
+        <article
+          className="admin-summary-card admin-finance-summary-card admin-finance-summary-clickable"
+          role="button"
+          tabIndex={0}
+          aria-label="Open Pending Payments in Billing & Invoices"
+          onClick={() => navigate('/admin/billing/payments?status=pending')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/admin/billing/payments?status=pending');
+            }
+          }}
+        >
           <div className="admin-summary-card-top">
             <span className="admin-card-title">Pending Payments</span>
             <div className="admin-summary-icon-wrap warning" aria-hidden="true">

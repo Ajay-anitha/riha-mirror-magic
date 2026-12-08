@@ -9,13 +9,13 @@ export default function AdminStaffHome() {
         <h1 className="admin-page-title">Staff Management</h1>
       </div>
 
-      {/* Four Cards Displayed Vertically in a Single Column (One Below Another) */}
-      <div className="admin-billing-cards-vertical" aria-label="Staff Management Sections">
-        {/* Card 1: Staff Overview */}
+      {/* Exactly Two Clickable Cards Arranged Side by Side */}
+      <div className="admin-staff-cards-row" aria-label="Staff Management Sections">
+        {/* Card 1: Staff Details */}
         <Link
-          to="/admin/staff/overview"
+          to="/admin/staff/details"
           className="admin-billing-vertical-card"
-          aria-label="Staff Overview"
+          aria-label="Staff Details"
         >
           <div className="admin-billing-card-icon-wrap" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -25,31 +25,14 @@ export default function AdminStaffHome() {
               <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
             </svg>
           </div>
-          <span className="admin-billing-card-label">Staff Overview</span>
+          <span className="admin-billing-card-label">Staff Details</span>
         </Link>
 
-        {/* Card 2: Staff Records */}
+        {/* Card 2: Attendance & Salary */}
         <Link
-          to="/admin/staff/records"
+          to="/admin/staff/attendance-salary"
           className="admin-billing-vertical-card"
-          aria-label="Staff Records"
-        >
-          <div className="admin-billing-card-icon-wrap" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-            </svg>
-          </div>
-          <span className="admin-billing-card-label">Staff Records</span>
-        </Link>
-
-        {/* Card 3: Attendance Management */}
-        <Link
-          to="/admin/staff/attendance"
-          className="admin-billing-vertical-card"
-          aria-label="Attendance Management"
+          aria-label="Attendance & Salary"
         >
           <div className="admin-billing-card-icon-wrap" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -60,22 +43,7 @@ export default function AdminStaffHome() {
               <path d="M9 16l2 2 4-4"></path>
             </svg>
           </div>
-          <span className="admin-billing-card-label">Attendance Management</span>
-        </Link>
-
-        {/* Card 4: Salary Management */}
-        <Link
-          to="/admin/staff/salary"
-          className="admin-billing-vertical-card"
-          aria-label="Salary Management"
-        >
-          <div className="admin-billing-card-icon-wrap" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-              <line x1="2" y1="10" x2="22" y2="10"></line>
-            </svg>
-          </div>
-          <span className="admin-billing-card-label">Salary Management</span>
+          <span className="admin-billing-card-label">Attendance &amp; Salary</span>
         </Link>
       </div>
     </div>

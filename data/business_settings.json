@@ -1,0 +1,29 @@
+{
+  "profile": {
+    "businessName": "Riha Mirror Magic",
+    "phone": "+91 99946 12038",
+    "email": "admin@rihamirrormagic.com",
+    "address": "Chennai, Tamil Nadu",
+    "logo": "/assets/images/logo.png"
+  },
+  "gst": {
+    "gstin": "",
+    "gstApplicable": false,
+    "cgstPercent": "9",
+    "sgstPercent": "9"
+  },
+  "invoice": {
+    "invoicePrefix": "RMM-INV-",
+    "nextInvoiceSeq": 1001
+  },
+  "payment": {
+    "acceptedMethods": {
+      "Cash": true,
+      "UPI": true,
+      "Cheque": true
+    },
+    "defaultMethod": "Cash",
+    "upiId": ""
+  },
+  "updatedAt": "2026-12-02T07:46:48.612Z"
+}

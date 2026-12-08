@@ -32,6 +32,7 @@ function getStockBadgeInfo(qty) {
 
 export default function AdminFinanceProductsStock() {
   const { isOwner, adminUser } = useAdminAuth();
+  const [activeView, setActiveView] = useState('products-stock');
 
   // Add Product form states
   const [prodName, setProdName] = useState('');
@@ -424,9 +425,32 @@ export default function AdminFinanceProductsStock() {
           </Link>
           <h1 className="admin-page-title">Products &amp; Stock</h1>
         </div>
+
+        <div className="admin-period-selector" role="tablist" aria-label="Products & Stock View">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'products-stock'}
+            className={`admin-period-btn ${activeView === 'products-stock' ? 'active' : ''}`}
+            onClick={() => setActiveView('products-stock')}
+          >
+            Products &amp; Stock
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'stock-history'}
+            className={`admin-period-btn ${activeView === 'stock-history' ? 'active' : ''}`}
+            onClick={() => setActiveView('stock-history')}
+          >
+            Stock History
+          </button>
+        </div>
       </div>
 
-      {/* Section 1: Stock Summary */}
+      {activeView === 'products-stock' && (
+        <>
+          {/* Section 1: Stock Summary */}
       <section className="admin-panel-card admin-income-section" aria-label="Stock Summary">
         <h2 className="admin-section-title" style={{ marginBottom: '1rem' }}>
           Stock Summary
@@ -576,7 +600,7 @@ export default function AdminFinanceProductsStock() {
           </div>
         )}
         <form onSubmit={handleAddProduct}>
-          <div className="admin-expense-form-grid">
+          <div className="admin-product-form-row">
             <div>
               <label className="admin-form-label" htmlFor="add-prod-name">
                 Product Name
@@ -593,21 +617,30 @@ export default function AdminFinanceProductsStock() {
             </div>
 
             <div>
-              <label className="admin-form-label" htmlFor="add-prod-category">
+              <label className="admin-form-label" id="add-prod-category-label">
                 Category
               </label>
-              <select
-                id="add-prod-category"
-                className="admin-form-input"
-                value={prodCategory}
-                onChange={(e) => setProdCategory(e.target.value)}
+              <div
+                className="admin-product-category-row"
+                role="radiogroup"
+                aria-labelledby="add-prod-category-label"
               >
-                {PRODUCT_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+                {PRODUCT_CATEGORIES.map((cat) => {
+                  const isActive = prodCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      role="radio"
+                      aria-checked={isActive}
+                      className={`admin-product-category-btn${isActive ? ' active' : ''}`}
+                      onClick={() => setProdCategory(cat)}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div>
@@ -669,14 +702,14 @@ export default function AdminFinanceProductsStock() {
           </div>
         )}
         <form onSubmit={handleAddStock}>
-          <div className="admin-expense-form-grid">
+          <div className="admin-stock-form-row">
             <div>
               <label className="admin-form-label" htmlFor="add-stock-product">
                 Product
               </label>
               <select
                 id="add-stock-product"
-                className="admin-form-input"
+                className="admin-form-input admin-stock-product-select"
                 value={stockProductId}
                 onChange={(e) => setStockProductId(e.target.value)}
                 required
@@ -777,9 +810,12 @@ export default function AdminFinanceProductsStock() {
           </div>
         </form>
       </section>
+        </>
+      )}
 
       {/* Section 5: Stock History */}
-      <section className="admin-panel-card admin-income-section" aria-label="Stock History">
+      {activeView === 'stock-history' && (
+        <section className="admin-panel-card admin-income-section" aria-label="Stock History">
         <h2 className="admin-section-title" style={{ marginBottom: '1rem' }}>
           Stock History
         </h2>
@@ -892,6 +928,7 @@ export default function AdminFinanceProductsStock() {
           <div className="admin-no-results">No stock history recorded</div>
         )}
       </section>
+      )}
 
       {/* Edit Product Modal */}
       {editingProduct && (

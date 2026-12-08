@@ -19,7 +19,7 @@ function formatINR(amount) {
   return `₹${Math.abs(num).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 }
 
-export default function AdminFinanceExpenses() {
+export default function AdminFinanceExpenses({ embedded = false }) {
   const { isOwner, adminUser } = useAdminAuth();
 
   // Add Expense form states
@@ -330,15 +330,17 @@ export default function AdminFinanceExpenses() {
   const { summary, records } = expenseData;
 
   return (
-    <div className="admin-page-view admin-finance-page">
-      <div className="admin-page-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Link to="/admin/finance" className="admin-back-btn" aria-label="←">
-            ←
-          </Link>
-          <h1 className="admin-page-title">Expenses</h1>
+    <div className={embedded ? '' : 'admin-page-view admin-finance-page'}>
+      {!embedded && (
+        <div className="admin-page-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <Link to="/admin/finance" className="admin-back-btn" aria-label="←">
+              ←
+            </Link>
+            <h1 className="admin-page-title">Expenses</h1>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Section 1: Expense Summary (Four Cards) */}
       <section className="admin-panel-card admin-income-section" aria-label="Expense Summary">
@@ -379,7 +381,15 @@ export default function AdminFinanceExpenses() {
           Expense Records
         </h2>
         {records.length > 0 ? (
-          <div className="admin-payments-table-wrap">
+          <div
+            className="admin-payments-table-wrap admin-expense-records-scroll"
+            onScroll={() => {
+              if (activeMenuId) {
+                setActiveMenuId(null);
+                setMenuPosition(null);
+              }
+            }}
+          >
             <table className="admin-payments-table">
               <thead>
                 <tr>
@@ -495,115 +505,126 @@ export default function AdminFinanceExpenses() {
 
         <form onSubmit={handleAddExpense} className="admin-other-income-form">
           <div className="admin-expense-form-grid">
-            {/* Row 1: Expense Category | Amount */}
-            <div>
-              <label className="admin-form-label" htmlFor="expense-category-select">
+            {/* Row 1 (Full Width): All Seven Expense Categories in One Horizontal Line on Desktop */}
+            <div className="admin-expense-full-row">
+              <label className="admin-form-label" id="expense-category-label">
                 Expense Category
               </label>
-              <select
-                id="expense-category-select"
-                className="admin-form-input"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
+              <div
+                className="admin-expense-category-row"
+                role="radiogroup"
+                aria-labelledby="expense-category-label"
               >
-                {EXPENSE_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="admin-form-label" htmlFor="expense-amount-input">
-                Amount (₹)
-              </label>
-              <input
-                id="expense-amount-input"
-                type="number"
-                min="1"
-                step="any"
-                className="admin-form-input"
-                placeholder="0"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                required
-              />
-            </div>
-
-            {/* Row 2: Expense Date (Custom Compact Calendar) | Payment Method */}
-            <div style={{ position: 'relative' }}>
-              <label className="admin-form-label" htmlFor="expense-date-input">
-                Expense Date
-              </label>
-              <div className="admin-search-input-box">
-                <input
-                  id="expense-date-input"
-                  type="text"
-                  readOnly
-                  className="admin-form-input admin-date-picker-trigger"
-                  placeholder="YYYY-MM-DD"
-                  value={expenseDate}
-                  onClick={() => setShowAddCalendar((prev) => !prev)}
-                  required
-                />
-                {expenseDate && (
-                  <button
-                    type="button"
-                    className="admin-input-clear-btn"
-                    onClick={() => {
-                      setExpenseDate('');
-                      setShowAddCalendar(false);
-                    }}
-                    aria-label="Clear expense date"
-                  >
-                    ×
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="admin-calendar-icon-btn"
-                  onClick={() => setShowAddCalendar((prev) => !prev)}
-                  aria-label="Open calendar"
-                >
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                  </svg>
-                </button>
-                {showAddCalendar && (
-                  <AdminCalendarPopup
-                    selectedDate={expenseDate}
-                    onSelectDate={(d) => {
-                      setExpenseDate(d);
-                      setShowAddCalendar(false);
-                    }}
-                    onClear={() => {
-                      setExpenseDate('');
-                      setShowAddCalendar(false);
-                    }}
-                    onClose={() => setShowAddCalendar(false)}
-                  />
-                )}
+                {EXPENSE_CATEGORIES.map((cat) => {
+                  const isSelected = category === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      className={`admin-expense-category-btn ${isSelected ? 'active' : ''}`}
+                      onClick={() => setCategory(cat)}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div>
-              <label className="admin-form-label" htmlFor="expense-method-select">
-                Payment Method
-              </label>
-              <select
-                id="expense-method-select"
-                className="admin-form-input"
-                value={method}
-                onChange={(e) => setMethod(e.target.value)}
-              >
-                <option value="Cash">Cash</option>
-                <option value="UPI">UPI</option>
-                <option value="Cheque">Cheque</option>
-              </select>
+            {/* Row 2: Amount | Expense Date | Payment Method */}
+            <div className="admin-expense-three-col admin-expense-full-row">
+              <div>
+                <label className="admin-form-label" htmlFor="expense-amount-input">
+                  Amount (₹)
+                </label>
+                <input
+                  id="expense-amount-input"
+                  type="number"
+                  min="1"
+                  step="any"
+                  className="admin-form-input"
+                  placeholder="0"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div style={{ position: 'relative' }}>
+                <label className="admin-form-label" htmlFor="expense-date-input">
+                  Expense Date
+                </label>
+                <div className="admin-search-input-box">
+                  <input
+                    id="expense-date-input"
+                    type="text"
+                    readOnly
+                    className="admin-form-input admin-date-picker-trigger"
+                    placeholder="YYYY-MM-DD"
+                    value={expenseDate}
+                    onClick={() => setShowAddCalendar((prev) => !prev)}
+                    required
+                  />
+                  {expenseDate && (
+                    <button
+                      type="button"
+                      className="admin-input-clear-btn"
+                      onClick={() => {
+                        setExpenseDate('');
+                        setShowAddCalendar(false);
+                      }}
+                      aria-label="Clear expense date"
+                    >
+                      ×
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="admin-calendar-icon-btn"
+                    onClick={() => setShowAddCalendar((prev) => !prev)}
+                    aria-label="Open calendar"
+                  >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                      <line x1="16" y1="2" x2="16" y2="6"></line>
+                      <line x1="8" y1="2" x2="8" y2="6"></line>
+                      <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                  </button>
+                  {showAddCalendar && (
+                    <AdminCalendarPopup
+                      selectedDate={expenseDate}
+                      onSelectDate={(d) => {
+                        setExpenseDate(d);
+                        setShowAddCalendar(false);
+                      }}
+                      onClear={() => {
+                        setExpenseDate('');
+                        setShowAddCalendar(false);
+                      }}
+                      onClose={() => setShowAddCalendar(false)}
+                    />
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="admin-form-label" htmlFor="expense-method-select">
+                  Payment Method
+                </label>
+                <select
+                  id="expense-method-select"
+                  className="admin-form-input"
+                  value={method}
+                  onChange={(e) => setMethod(e.target.value)}
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Cheque">Cheque</option>
+                </select>
+              </div>
             </div>
 
             {/* Row 3 (Full Width): Optional Receipt Attachment */}
@@ -621,26 +642,25 @@ export default function AdminFinanceExpenses() {
               />
             </div>
 
-            {/* Row 4 (Full Width): Optional Notes */}
-            <div className="admin-expense-full-row">
-              <label className="admin-form-label" htmlFor="expense-notes-input">
-                Notes (Optional)
-              </label>
-              <input
-                id="expense-notes-input"
-                type="text"
-                className="admin-form-input"
-                placeholder="Optional details..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
+            {/* Row 4 (Full Width): Optional Notes beside Save Expense */}
+            <div className="admin-expense-full-row admin-notes-submit-row">
+              <div className="admin-notes-submit-input">
+                <label className="admin-form-label" htmlFor="expense-notes-input">
+                  Notes (Optional)
+                </label>
+                <input
+                  id="expense-notes-input"
+                  type="text"
+                  className="admin-form-input"
+                  placeholder="Optional details..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="admin-btn admin-btn-primary" style={{ flexShrink: 0 }}>
+                Save Expense
+              </button>
             </div>
-          </div>
-
-          <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end' }}>
-            <button type="submit" className="admin-btn admin-btn-primary">
-              Save Expense
-            </button>
           </div>
         </form>
       </section>

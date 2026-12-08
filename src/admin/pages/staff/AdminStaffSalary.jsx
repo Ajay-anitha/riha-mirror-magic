@@ -22,7 +22,7 @@ function formatINR(amount) {
   return `₹${Math.abs(num).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 }
 
-export default function AdminStaffSalary() {
+export default function AdminStaffSalary({ embedded = false }) {
   const { isOwner, adminUser } = useAdminAuth();
 
   const todayYMD = formatLocalDateYMD();
@@ -322,14 +322,16 @@ export default function AdminStaffSalary() {
   const { summary, staffSalaryRecords, paymentRecords } = salaryData;
 
   return (
-    <div className="admin-page-view admin-finance-page">
-      <div className="admin-page-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Link to="/admin/staff" className="admin-back-btn" aria-label="←">
-            ←
-          </Link>
-          <h1 className="admin-page-title">Salary Management</h1>
-        </div>
+    <div className={embedded ? '' : 'admin-page-view admin-finance-page'}>
+      <div className="admin-page-header" style={embedded ? { justifyContent: 'flex-end', marginBottom: '0.75rem' } : undefined}>
+        {!embedded && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <Link to="/admin/staff" className="admin-back-btn" aria-label="←">
+              ←
+            </Link>
+            <h1 className="admin-page-title">Salary Management</h1>
+          </div>
+        )}
 
         <div className="admin-overview-date-control" style={{ position: 'relative' }}>
           <div className="admin-search-input-box">
