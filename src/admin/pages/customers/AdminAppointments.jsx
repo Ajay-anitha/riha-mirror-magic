@@ -443,7 +443,7 @@ export default function AdminAppointments() {
       <div className="admin-appointments-fixed-top">
         <div className="admin-appointments-header-row">
           <h1 className="admin-page-title" style={{ margin: 0 }}>
-            Appointments
+            Customers &amp; Appointments
           </h1>
 
           {showAddButton && (

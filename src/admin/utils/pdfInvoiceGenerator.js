@@ -73,12 +73,13 @@ export function generateInvoicePdfBuffer(data) {
   // --- Render Page Content ---
   let curY = pageHeight - margin;
 
-  // 1. Header Banner (Parlour logo text + phone on left, Invoice Number & Date on right)
-  drawRect(margin, curY - 50, contentWidth, 50, [0.96, 0.97, 0.98], [0.88, 0.90, 0.94]);
+  // 1. Header Banner (Parlour logo text + phone + address on left, Invoice Number & Date on right)
+  drawRect(margin, curY - 62, contentWidth, 62, [0.96, 0.97, 0.98], [0.88, 0.90, 0.94]);
 
-  // Brand Info (Left): Logo text and phone number below
+  // Brand Info (Left): Logo text, phone number, and address below
   drawText('RIHA MIRROR MAGIC', margin + 14, curY - 22, '/F2', 15, [0.09, 0.14, 0.23]);
-  drawText('Ph: +91 99946 12038', margin + 14, curY - 38, '/F1', 9, [0.35, 0.40, 0.48]);
+  drawText('Ph: +91 99946 12038', margin + 14, curY - 37, '/F1', 9, [0.35, 0.40, 0.48]);
+  drawText('Add: 103, Thadagam Rd, Near Velandipalayam Bus Stop, Coimbatore - 641025, Tamil Nadu, India', margin + 14, curY - 51, '/F1', 8, [0.35, 0.40, 0.48]);
 
   // Invoice Meta (Right): Only Invoice Number and Date
   drawRightText(data.invoiceNumber || 'RMM-INV-1001', margin + contentWidth - 14, curY - 22, '/F2', 12, [0.21, 0.42, 0.90]);
@@ -86,9 +87,9 @@ export function generateInvoicePdfBuffer(data) {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   })();
-  drawRightText(`Date: ${data.date || todayLocal}`, margin + contentWidth - 14, curY - 38, '/F1', 9, [0.09, 0.14, 0.23]);
+  drawRightText(`Date: ${data.date || todayLocal}`, margin + contentWidth - 14, curY - 37, '/F1', 9, [0.09, 0.14, 0.23]);
 
-  curY -= 60;
+  curY -= 72;
 
   // 2. Customer Details Box: Customer Name and Phone side by side on one horizontal line
   drawRect(margin, curY - 26, contentWidth, 26, [1, 1, 1], [0.88, 0.90, 0.94]);

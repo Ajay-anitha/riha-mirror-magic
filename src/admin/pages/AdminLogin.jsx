@@ -26,7 +26,7 @@ export default function AdminLogin() {
     if (res.success) {
       navigate(redirectPath, { replace: true });
     } else {
-      setFormError(res.message || 'Invalid username or password.');
+      setFormError(res.error || res.message || 'Invalid username or password.');
     }
   };
 
@@ -38,7 +38,7 @@ export default function AdminLogin() {
     if (res.success) {
       navigate(redirectPath, { replace: true });
     } else {
-      setFormError(res.message || 'Quick login failed.');
+      setFormError(res.error || res.message || 'Quick login failed.');
     }
   };
 
@@ -104,7 +104,7 @@ export default function AdminLogin() {
           <button
             type="button"
             className="admin-quick-btn"
-            onClick={() => handleQuickLogin('admin', 'Admin@Riha2026')}
+            onClick={() => handleQuickLogin('admin', 'admin123')}
             title="Sign in with Owner credentials"
           >
             <span className="admin-quick-title">Quick Sign-in: Owner</span>

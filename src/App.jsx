@@ -21,6 +21,9 @@ import AdminBillingPayments from './admin/pages/billing/AdminBillingPayments';
 import AdminFinanceHome from './admin/pages/finance/AdminFinanceHome';
 import AdminFinanceOverview from './admin/pages/finance/AdminFinanceOverview';
 import AdminFinanceWorkspace from './admin/pages/finance/AdminFinanceWorkspace';
+import AdminFinanceIncome from './admin/pages/finance/AdminFinanceIncome';
+import AdminFinanceExpenses from './admin/pages/finance/AdminFinanceExpenses';
+import AdminFinanceProfitLoss from './admin/pages/finance/AdminFinanceProfitLoss';
 import AdminFinanceProductsStock from './admin/pages/finance/AdminFinanceProductsStock';
 import AdminStaffHome from './admin/pages/staff/AdminStaffHome';
 import AdminStaffDetails from './admin/pages/staff/AdminStaffDetails';
@@ -104,9 +107,9 @@ export default function App() {
               <Route index element={<AdminFinanceHome />} />
               <Route path="overview" element={<AdminFinanceOverview />} />
               <Route path="finance" element={<AdminFinanceWorkspace initialTab="income" />} />
-              <Route path="income" element={<AdminFinanceWorkspace initialTab="income" />} />
-              <Route path="expenses" element={<AdminFinanceWorkspace initialTab="expenses" />} />
-              <Route path="profit-loss" element={<AdminFinanceWorkspace initialTab="profit-loss" />} />
+              <Route path="income" element={<AdminFinanceIncome />} />
+              <Route path="expenses" element={<AdminFinanceExpenses />} />
+              <Route path="profit-loss" element={<AdminFinanceProfitLoss />} />
               <Route path="products-stock" element={<AdminFinanceProductsStock />} />
               <Route path="*" element={<Navigate to="/admin/finance" replace />} />
             </Route>

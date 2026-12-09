@@ -46,7 +46,9 @@ export function AdminAuthProvider({ children }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username: cleanUser, password: cleanPwd })
         });
-        backendReached = true;
+        if (response.status < 500) {
+          backendReached = true;
+        }
         if (response.ok) {
           const data = await response.json();
           if (data.success && data.admin) {
@@ -63,7 +65,7 @@ export function AdminAuthProvider({ children }) {
             setLoading(false);
             return { success: true, user: userObj };
           }
-        } else {
+        } else if (response.status < 500) {
           const errData = await response.json().catch(() => ({}));
           throw new Error(errData.error || 'Invalid credentials.');
         }

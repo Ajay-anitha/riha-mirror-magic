@@ -1397,6 +1397,9 @@ Ph: +91 99946 12038`;
                   <div className="admin-invoice-brand-sub">
                     Ph: {initialBizSettings?.profile?.phone || '+91 99946 12038'}
                   </div>
+                  <div className="admin-invoice-brand-sub">
+                    Add: {initialBizSettings?.profile?.address || '103, Thadagam Rd, Near Velandipalayam Bus Stop, Coimbatore – 641025, Tamil Nadu, India'}
+                  </div>
                 </div>
               </div>
 
@@ -1527,6 +1530,9 @@ Ph: +91 99946 12038`;
                 </div>
                 <div className="admin-print-sub">
                   Ph: {initialBizSettings?.profile?.phone || '+91 99946 12038'}
+                </div>
+                <div className="admin-print-sub">
+                  Add: {initialBizSettings?.profile?.address || '103, Thadagam Rd, Near Velandipalayam Bus Stop, Coimbatore – 641025, Tamil Nadu, India'}
                 </div>
               </div>
             </div>

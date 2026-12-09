@@ -17,6 +17,7 @@ export default function AdminAllInvoices() {
   // Invoices from database
   const [invoices, setInvoices] = useState([]);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const bizProfile = adminDataService.getBusinessSettings?.()?.profile || {};
 
   // Role verification (restricted to Owner)
   let isOwner = true;
@@ -338,7 +339,7 @@ Ph: +91 99946 12038`;
             <div className="admin-invoice-a4-header">
               <div className="admin-invoice-brand-left">
                 <img
-                  src="/assets/images/logo-original.jpg"
+                  src={bizProfile.logo || '/assets/images/logo-original.jpg'}
                   onError={(e) => {
                     e.target.onerror = null;
                     e.target.src = '/assets/images/logo.jpg';
@@ -347,8 +348,15 @@ Ph: +91 99946 12038`;
                   className="admin-invoice-logo"
                 />
                 <div>
-                  <div className="admin-invoice-brand-title">RIHA MIRROR MAGIC</div>
-                  <div className="admin-invoice-brand-sub">Ph: +91 99946 12038</div>
+                  <div className="admin-invoice-brand-title">
+                    {(bizProfile.businessName || 'Riha Mirror Magic').toUpperCase()}
+                  </div>
+                  <div className="admin-invoice-brand-sub">
+                    Ph: {bizProfile.phone || '+91 99946 12038'}
+                  </div>
+                  <div className="admin-invoice-brand-sub">
+                    Add: {bizProfile.address || '103, Thadagam Rd, Near Velandipalayam Bus Stop, Coimbatore – 641025, Tamil Nadu, India'}
+                  </div>
                 </div>
               </div>
 

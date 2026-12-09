@@ -148,10 +148,88 @@ export default function AdminFinanceOverview() {
         </div>
       </div>
 
-      <div className="admin-period-selector-wrap">
-        <div className="admin-period-selector" role="tablist" aria-label="Financial Overview Period">
-          {PERIOD_OPTIONS.map((opt) => {
-            const isActive = selectedPeriod === opt.id;
+      <div className="admin-period-selector-wrap" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div className="admin-period-selector" role="tablist" aria-label="Financial Overview Period">
+            {PERIOD_OPTIONS.map((opt) => {
+              const isActive = selectedPeriod === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`admin-period-btn ${isActive ? 'active' : ''}`}
+                  onClick={() => setSelectedPeriod(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedPeriod !== 'all' && (
+            <div className="admin-overview-date-control" ref={datePickerRef}>
+              <div className="admin-search-input-box">
+                <input
+                  type="text"
+                  readOnly
+                  className="admin-form-input admin-date-picker-trigger admin-overview-date-input"
+                  placeholder={datePlaceholder}
+                  value={formatDateDisplay(selectedDate, selectedPeriod)}
+                  onClick={() => setShowCalendar((prev) => !prev)}
+                  aria-label="Select overview date"
+                />
+                {selectedDate && (
+                  <button
+                    type="button"
+                    className="admin-input-clear-btn"
+                    onClick={() => {
+                      setSelectedDate('');
+                      setShowCalendar(false);
+                    }}
+                    aria-label="Clear date"
+                  >
+                    ×
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="admin-calendar-icon-btn"
+                  onClick={() => setShowCalendar((prev) => !prev)}
+                  aria-label="Open calendar"
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                  </svg>
+                </button>
+
+                {showCalendar && (
+                  <AdminCalendarPopup
+                    mode={selectedPeriod}
+                    selectedDate={selectedDate}
+                    onSelectDate={(d) => {
+                      setSelectedDate(d);
+                      setShowCalendar(false);
+                    }}
+                    onClear={() => {
+                      setSelectedDate('');
+                      setShowCalendar(false);
+                    }}
+                    onClose={() => setShowCalendar(false)}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="admin-period-selector" role="tablist" aria-label="Chart View">
+          {CHART_VIEW_OPTIONS.map((opt) => {
+            const isActive = chartView === opt.id;
             return (
               <button
                 key={opt.id}
@@ -159,71 +237,13 @@ export default function AdminFinanceOverview() {
                 role="tab"
                 aria-selected={isActive}
                 className={`admin-period-btn ${isActive ? 'active' : ''}`}
-                onClick={() => setSelectedPeriod(opt.id)}
+                onClick={() => setChartView(opt.id)}
               >
                 {opt.label}
               </button>
             );
           })}
         </div>
-
-        {selectedPeriod !== 'all' && (
-          <div className="admin-overview-date-control" ref={datePickerRef}>
-            <div className="admin-search-input-box">
-              <input
-                type="text"
-                readOnly
-                className="admin-form-input admin-date-picker-trigger admin-overview-date-input"
-                placeholder={datePlaceholder}
-                value={formatDateDisplay(selectedDate, selectedPeriod)}
-                onClick={() => setShowCalendar((prev) => !prev)}
-                aria-label="Select overview date"
-              />
-              {selectedDate && (
-                <button
-                  type="button"
-                  className="admin-input-clear-btn"
-                  onClick={() => {
-                    setSelectedDate('');
-                    setShowCalendar(false);
-                  }}
-                  aria-label="Clear date"
-                >
-                  ×
-                </button>
-              )}
-              <button
-                type="button"
-                className="admin-calendar-icon-btn"
-                onClick={() => setShowCalendar((prev) => !prev)}
-                aria-label="Open calendar"
-              >
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                  <line x1="16" y1="2" x2="16" y2="6"></line>
-                  <line x1="8" y1="2" x2="8" y2="6"></line>
-                  <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
-              </button>
-
-              {showCalendar && (
-                <AdminCalendarPopup
-                  mode={selectedPeriod}
-                  selectedDate={selectedDate}
-                  onSelectDate={(d) => {
-                    setSelectedDate(d);
-                    setShowCalendar(false);
-                  }}
-                  onClear={() => {
-                    setSelectedDate('');
-                    setShowCalendar(false);
-                  }}
-                  onClose={() => setShowCalendar(false)}
-                />
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
       <section
@@ -234,12 +254,12 @@ export default function AdminFinanceOverview() {
           className="admin-summary-card admin-finance-summary-card admin-finance-summary-clickable"
           role="button"
           tabIndex={0}
-          aria-label="Open Income in Finance"
-          onClick={() => navigate('/admin/finance/finance?tab=income')}
+          aria-label="Open Income"
+          onClick={() => navigate('/admin/finance/income')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              navigate('/admin/finance/finance?tab=income');
+              navigate('/admin/finance/income');
             }
           }}
         >
@@ -261,12 +281,12 @@ export default function AdminFinanceOverview() {
           className="admin-summary-card admin-finance-summary-card admin-finance-summary-clickable"
           role="button"
           tabIndex={0}
-          aria-label="Open Expenses in Finance"
-          onClick={() => navigate('/admin/finance/finance?tab=expenses')}
+          aria-label="Open Expenses"
+          onClick={() => navigate('/admin/finance/expenses')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              navigate('/admin/finance/finance?tab=expenses');
+              navigate('/admin/finance/expenses');
             }
           }}
         >
@@ -288,12 +308,12 @@ export default function AdminFinanceOverview() {
           className="admin-summary-card admin-finance-summary-card admin-finance-summary-clickable"
           role="button"
           tabIndex={0}
-          aria-label="Open Profit & Loss in Finance"
-          onClick={() => navigate('/admin/finance/finance?tab=profit-loss')}
+          aria-label="Open Profit & Loss"
+          onClick={() => navigate('/admin/finance/profit-loss')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              navigate('/admin/finance/finance?tab=profit-loss');
+              navigate('/admin/finance/profit-loss');
             }
           }}
         >
@@ -347,27 +367,6 @@ export default function AdminFinanceOverview() {
           </div>
         </article>
       </section>
-
-      {/* Chart View Segmented Selector above the Financial Comparison Chart */}
-      <div className="admin-chart-view-selector-wrap">
-        <div className="admin-period-selector" role="tablist" aria-label="Chart View">
-          {CHART_VIEW_OPTIONS.map((opt) => {
-            const isActive = chartView === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                className={`admin-period-btn ${isActive ? 'active' : ''}`}
-                onClick={() => setChartView(opt.id)}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
 
       {/* Financial Comparison Chart */}
       <section className="admin-panel-card admin-finance-chart-card" aria-label="Financial Comparison Chart">

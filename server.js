@@ -2622,6 +2622,11 @@ const server = http.createServer(async (req, res) => {
 
   // --- STATIC FILE SERVING (Supports React SPA and Static Assets) ---
   if (method === 'GET' || method === 'HEAD') {
+    if (pathname === '/admin.html') {
+      res.writeHead(302, { Location: '/admin' });
+      return res.end();
+    }
+
     const distPath = path.join(__dirname, 'dist');
     const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
 
@@ -2654,7 +2659,7 @@ if (require.main === module) {
   server.listen(PORT, () => {
     console.log(`====================================================`);
     console.log(`Riha Mirror Magic Server running at http://localhost:${PORT}`);
-    console.log(`Admin Console accessible at http://localhost:${PORT}/admin.html`);
+    console.log(`Admin Console accessible at http://localhost:${PORT}/admin`);
     console.log(`Persistent Database stored in: ${DATA_DIR}`);
     console.log(`Default Admin: admin@rihamirrormagic.com / Admin@Riha2026`);
     console.log(`====================================================`);

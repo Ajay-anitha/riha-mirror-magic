@@ -3,12 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { adminDataService } from '../services/adminDataService';
 
+function getLocalTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const { adminUser, role, isOwner } = useAdminAuth();
 
   // Selected date for attendance & dashboard metrics (defaults to today)
-  const [selectedDate, setSelectedDate] = useState('2026-11-25');
+  const [selectedDate, setSelectedDate] = useState(() => getLocalTodayIso());
   const [dashboardData, setDashboardData] = useState(null);
 
   // Load actual database metrics dynamically and sync appointments from backend
@@ -214,35 +222,46 @@ export default function AdminDashboard() {
               onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/staff/attendance')}
               aria-label="Click to navigate to Staff Management Attendance"
             >
-              {attendance && attendance.marked ? (
-                <>
-                  <div className="admin-attendance-counts-row">
-                    <div className="admin-att-col">
-                      <div className="admin-att-count present">{attendance.present}</div>
-                      <div className="admin-att-label">Present</div>
+              {(() => {
+                const presentCount = attendance?.marked ? attendance.present : 0;
+                const leaveCount = attendance?.marked ? attendance.leave : 0;
+                const halfDayCount = attendance?.marked ? attendance.halfDay : 0;
+                const totalStaff = attendance?.totalStaff || 0;
+                const notMarkedCount = attendance?.marked
+                  ? Math.max(0, totalStaff - (presentCount + leaveCount + halfDayCount))
+                  : totalStaff;
+
+                return (
+                  <>
+                    <div className="admin-attendance-counts-row">
+                      <div className="admin-att-col">
+                        <div className="admin-att-count present">{presentCount}</div>
+                        <div className="admin-att-label">Present</div>
+                      </div>
+                      <div className="admin-att-col">
+                        <div className="admin-att-count leave">{leaveCount}</div>
+                        <div className="admin-att-label">Leave</div>
+                      </div>
+                      <div className="admin-att-col">
+                        <div className="admin-att-count halfday">{halfDayCount}</div>
+                        <div className="admin-att-label">Half-day</div>
+                      </div>
+                      <div className="admin-att-col">
+                        <div className="admin-att-count notmarked">{notMarkedCount}</div>
+                        <div className="admin-att-label">Not Marked</div>
+                      </div>
                     </div>
-                    <div className="admin-att-col">
-                      <div className="admin-att-count leave">{attendance.leave}</div>
-                      <div className="admin-att-label">Leave</div>
+                    <div className="admin-attendance-card-footer">
+                      <span>{totalStaff} Total Staff Members</span>
+                      <span>
+                        {attendance?.marked
+                          ? 'Staff Management → Attendance'
+                          : `Not marked for ${selectedDate} — Click to record`}
+                      </span>
                     </div>
-                    <div className="admin-att-col">
-                      <div className="admin-att-count halfday">{attendance.halfDay}</div>
-                      <div className="admin-att-label">Half-Day</div>
-                    </div>
-                  </div>
-                  <div className="admin-attendance-card-footer">
-                    <span>{attendance.totalStaff} Total Staff Members</span>
-                    <span>Staff Management → Attendance</span>
-                  </div>
-                </>
-              ) : (
-                <div className="admin-not-marked-box">
-                  <span className="admin-not-marked-badge">Not Marked</span>
-                  <p className="admin-not-marked-prompt">
-                    Attendance for {selectedDate} has not been recorded yet. Click here to mark attendance.
-                  </p>
-                </div>
-              )}
+                  </>
+                );
+              })()}
             </div>
           ) : (
             <div className="admin-attendance-restricted-card">

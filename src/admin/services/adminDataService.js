@@ -2124,6 +2124,7 @@ export const adminDataService = {
     let present = 0;
     let absent = 0;
     let halfDay = 0;
+    let restDay = 0;
 
     records.forEach((r) => {
       if (activeIds.size > 0 && !activeIds.has(r.staffId)) return;
@@ -2131,6 +2132,7 @@ export const adminDataService = {
       if (st === 'PRESENT') present += 1;
       else if (st === 'ABSENT') absent += 1;
       else if (st === 'HALF_DAY') halfDay += 1;
+      else if (st === 'REST_DAY') restDay += 1;
     });
 
     return {
@@ -2138,7 +2140,8 @@ export const adminDataService = {
       marked: records.length > 0,
       present,
       absent,
-      halfDay
+      halfDay,
+      restDay
     };
   },
 
@@ -2502,8 +2505,8 @@ export const adminDataService = {
           category: 'tailoring',
           title: `Overdue Tailoring: ${t.customerName}`,
           description: `${t.garmentType} delivery was due on ${t.dueDate}`,
-          targetUrl: '/admin/tailoring',
-          targetText: 'Tailoring',
+          targetUrl: '/admin/billing/invoices',
+          targetText: 'All Invoices',
           date: t.dueDate
         });
       }
@@ -2519,8 +2522,8 @@ export const adminDataService = {
           category: 'inventory',
           title: `Out of Stock: ${inv.name}`,
           description: `Inventory depleted (0 units remaining). Restock immediately.`,
-          targetUrl: '/admin/inventory',
-          targetText: 'Inventory',
+          targetUrl: '/admin/finance/products-stock',
+          targetText: 'Products & Stock',
           stock: 0
         });
       }
@@ -2536,8 +2539,8 @@ export const adminDataService = {
           category: 'tailoring',
           title: `Due Today: ${t.customerName}`,
           description: `${t.garmentType} trial/delivery scheduled for today ${t.dueTime || 'by evening'}`,
-          targetUrl: '/admin/tailoring',
-          targetText: 'Tailoring',
+          targetUrl: '/admin/billing/invoices',
+          targetText: 'All Invoices',
           time: t.dueTime || 'Today'
         });
       }
@@ -2553,7 +2556,7 @@ export const adminDataService = {
           category: 'payments',
           title: `Payment Follow-up: ₹${Number(p.pendingBalance).toLocaleString('en-IN')} - ${p.customerName}`,
           description: `Customer balance overdue since ${p.paymentDueDate} for ${p.garmentType || 'order'}`,
-          targetUrl: '/admin/payments',
+          targetUrl: '/admin/billing/payments?status=pending',
           targetText: 'Payments',
           balance: p.pendingBalance
         });
@@ -2570,8 +2573,8 @@ export const adminDataService = {
           category: 'inventory',
           title: `Low Stock: ${inv.name}`,
           description: `Only ${inv.stock} units remaining (Minimum threshold: ${inv.minStock})`,
-          targetUrl: '/admin/inventory',
-          targetText: 'Inventory',
+          targetUrl: '/admin/finance/products-stock',
+          targetText: 'Products & Stock',
           stock: inv.stock
         });
       }

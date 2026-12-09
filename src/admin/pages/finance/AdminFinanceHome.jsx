@@ -9,7 +9,7 @@ export default function AdminFinanceHome() {
         <h1 className="admin-page-title">Financial Management</h1>
       </div>
 
-      {/* Exactly Three Cards in Order: Overview, Finance, Products & Stock */}
+      {/* Five Cards Displayed Vertically in a Single Column (One Below Another) */}
       <div className="admin-billing-cards-vertical" aria-label="Financial Management Sections">
         {/* Card 1: Overview */}
         <Link
@@ -26,11 +26,41 @@ export default function AdminFinanceHome() {
           <span className="admin-billing-card-label">Overview</span>
         </Link>
 
-        {/* Card 2: Finance */}
+        {/* Card 2: Income */}
         <Link
-          to="/admin/finance/finance"
+          to="/admin/finance/income"
           className="admin-billing-vertical-card"
-          aria-label="Finance"
+          aria-label="Income"
+        >
+          <div className="admin-billing-card-icon-wrap" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+              <polyline points="17 6 23 6 23 12"></polyline>
+            </svg>
+          </div>
+          <span className="admin-billing-card-label">Income</span>
+        </Link>
+
+        {/* Card 3: Expenses */}
+        <Link
+          to="/admin/finance/expenses"
+          className="admin-billing-vertical-card"
+          aria-label="Expenses"
+        >
+          <div className="admin-billing-card-icon-wrap" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline>
+              <polyline points="17 18 23 18 23 12"></polyline>
+            </svg>
+          </div>
+          <span className="admin-billing-card-label">Expenses</span>
+        </Link>
+
+        {/* Card 4: Profit & Loss */}
+        <Link
+          to="/admin/finance/profit-loss"
+          className="admin-billing-vertical-card"
+          aria-label="Profit & Loss"
         >
           <div className="admin-billing-card-icon-wrap" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -39,10 +69,10 @@ export default function AdminFinanceHome() {
               <line x1="6" y1="20" x2="6" y2="14"></line>
             </svg>
           </div>
-          <span className="admin-billing-card-label">Finance</span>
+          <span className="admin-billing-card-label">Profit &amp; Loss</span>
         </Link>
 
-        {/* Card 3: Products & Stock */}
+        {/* Card 5: Products & Stock */}
         <Link
           to="/admin/finance/products-stock"
           className="admin-billing-vertical-card"

@@ -37,6 +37,7 @@ export default function AdminStaffAttendance({ embedded = false }) {
   const [showMonthCalendar, setShowMonthCalendar] = useState(false);
 
   const [draftRows, setDraftRows] = useState({});
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [saveSuccess, setSaveSuccess] = useState('');
   const [saveError, setSaveError] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
@@ -127,7 +128,7 @@ export default function AdminStaffAttendance({ embedded = false }) {
       const existing = savedDayMap[member.id];
       const existingStatus = existing ? String(existing.status || '').toUpperCase() : '';
       nextDraft[member.id] = {
-        status: ['PRESENT', 'ABSENT', 'HALF_DAY'].includes(existingStatus) ? existingStatus : '',
+        status: ['PRESENT', 'ABSENT', 'HALF_DAY', 'REST_DAY'].includes(existingStatus) ? existingStatus : '',
         checkIn: existing?.checkIn || '',
         checkOut: existing?.checkOut || ''
       };
@@ -169,7 +170,7 @@ export default function AdminStaffAttendance({ embedded = false }) {
       const draft = draftRows[member.id];
       const savedExisting = savedDayMap[member.id];
 
-      if (draft && ['PRESENT', 'ABSENT', 'HALF_DAY'].includes(draft.status)) {
+      if (draft && ['PRESENT', 'ABSENT', 'HALF_DAY', 'REST_DAY'].includes(draft.status)) {
         recordsToSave.push({
           staffId: member.id,
           staffName: member.name,
@@ -340,30 +341,71 @@ export default function AdminStaffAttendance({ embedded = false }) {
         </div>
       )}
 
-      {/* Section 1: Attendance Summary (Today's Present, Absent, Half-day) */}
+      {/* Section 1: Attendance Summary (Four Compact Clickable Cards: Present, Absent, Half-day, Rest Day) */}
       <section className="admin-panel-card admin-income-section" aria-label="Attendance Summary">
-        <h2 className="admin-section-title" style={{ marginBottom: '0.85rem' }}>
-          Attendance Summary
-        </h2>
-        <div className="admin-profit-loss-grid" style={{ marginTop: 0 }}>
-          <div className="admin-income-summary-box" style={{ backgroundColor: 'var(--admin-success-light)', borderColor: 'rgba(22, 132, 91, 0.3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <h2 className="admin-section-title" style={{ margin: 0 }}>
+            Attendance Summary
+          </h2>
+          {statusFilter !== 'ALL' && (
+            <button
+              type="button"
+              className="admin-btn admin-btn-secondary admin-appointments-reset-btn"
+              onClick={() => setStatusFilter('ALL')}
+            >
+              Show All
+            </button>
+          )}
+        </div>
+        <div className="admin-att-summary-grid">
+          <button
+            type="button"
+            className={`admin-income-summary-box admin-att-summary-card${statusFilter === 'PRESENT' ? ' active' : ''}`}
+            style={{ backgroundColor: 'var(--admin-success-light)', borderColor: 'rgba(22, 132, 91, 0.3)' }}
+            aria-pressed={statusFilter === 'PRESENT'}
+            onClick={() => setStatusFilter((prev) => (prev === 'PRESENT' ? 'ALL' : 'PRESENT'))}
+          >
             <span className="admin-income-summary-label" style={{ color: 'var(--admin-success)' }}>Present</span>
             <span className="admin-income-summary-value" style={{ color: 'var(--admin-success)' }} data-testid="att-today-present">
               {todaySummary.present}
             </span>
-          </div>
-          <div className="admin-income-summary-box" style={{ backgroundColor: 'var(--admin-danger-light)', borderColor: 'rgba(214, 69, 69, 0.3)' }}>
+          </button>
+          <button
+            type="button"
+            className={`admin-income-summary-box admin-att-summary-card${statusFilter === 'ABSENT' ? ' active' : ''}`}
+            style={{ backgroundColor: 'var(--admin-danger-light)', borderColor: 'rgba(214, 69, 69, 0.3)' }}
+            aria-pressed={statusFilter === 'ABSENT'}
+            onClick={() => setStatusFilter((prev) => (prev === 'ABSENT' ? 'ALL' : 'ABSENT'))}
+          >
             <span className="admin-income-summary-label" style={{ color: 'var(--admin-danger)' }}>Absent</span>
             <span className="admin-income-summary-value" style={{ color: 'var(--admin-danger)' }} data-testid="att-today-absent">
               {todaySummary.absent}
             </span>
-          </div>
-          <div className="admin-income-summary-box" style={{ backgroundColor: 'var(--admin-warning-light)', borderColor: 'rgba(213, 138, 22, 0.3)' }}>
+          </button>
+          <button
+            type="button"
+            className={`admin-income-summary-box admin-att-summary-card${statusFilter === 'HALF_DAY' ? ' active' : ''}`}
+            style={{ backgroundColor: 'var(--admin-warning-light)', borderColor: 'rgba(213, 138, 22, 0.3)' }}
+            aria-pressed={statusFilter === 'HALF_DAY'}
+            onClick={() => setStatusFilter((prev) => (prev === 'HALF_DAY' ? 'ALL' : 'HALF_DAY'))}
+          >
             <span className="admin-income-summary-label" style={{ color: 'var(--admin-warning)' }}>Half-day</span>
             <span className="admin-income-summary-value" style={{ color: 'var(--admin-warning)' }} data-testid="att-today-halfday">
               {todaySummary.halfDay}
             </span>
-          </div>
+          </button>
+          <button
+            type="button"
+            className={`admin-income-summary-box admin-att-summary-card${statusFilter === 'REST_DAY' ? ' active' : ''}`}
+            style={{ backgroundColor: 'var(--admin-blue-pale)', borderColor: 'rgba(53, 106, 230, 0.3)' }}
+            aria-pressed={statusFilter === 'REST_DAY'}
+            onClick={() => setStatusFilter((prev) => (prev === 'REST_DAY' ? 'ALL' : 'REST_DAY'))}
+          >
+            <span className="admin-income-summary-label" style={{ color: 'var(--admin-blue-electric)' }}>Rest Day</span>
+            <span className="admin-income-summary-value" style={{ color: 'var(--admin-blue-electric)' }} data-testid="att-today-restday">
+              {todaySummary.restDay || 0}
+            </span>
+          </button>
         </div>
       </section>
 
@@ -440,7 +482,13 @@ export default function AdminStaffAttendance({ embedded = false }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {activeStaff.map((member) => {
+                    {activeStaff
+                      .filter((member) => {
+                        if (statusFilter === 'ALL') return true;
+                        const currentStatus = (draftRows[member.id]?.status || savedDayMap[member.id]?.status || '').toUpperCase();
+                        return currentStatus === statusFilter;
+                      })
+                      .map((member) => {
                       const draft = draftRows[member.id] || { status: '', checkIn: '', checkOut: '' };
                       const savedRec = savedDayMap[member.id];
                       const menuId = `att_${dailyDate}_${member.id}`;
@@ -464,6 +512,7 @@ export default function AdminStaffAttendance({ embedded = false }) {
                               <option value="PRESENT">Present</option>
                               <option value="ABSENT">Absent</option>
                               <option value="HALF_DAY">Half-day</option>
+                              <option value="REST_DAY">Rest Day</option>
                             </select>
                           </td>
                           <td>
@@ -593,6 +642,7 @@ export default function AdminStaffAttendance({ embedded = false }) {
               <span className="admin-att-pill absent">A</span> Absent
               <span className="admin-att-pill halfday">H</span> Half-day
               <span className="admin-att-pill rest">R</span> Rest Day
+              <span className="admin-att-pill sunday">S</span> Sunday / Holiday
               <span className="admin-att-pill unmarked">—</span> Not Marked
             </div>
             <div className="admin-overview-date-control" style={{ position: 'relative' }}>
@@ -644,11 +694,20 @@ export default function AdminStaffAttendance({ embedded = false }) {
               <thead>
                 <tr>
                   <th style={{ minWidth: '140px' }}>Staff Name</th>
-                  {dayNumbers.map((d) => (
-                    <th key={d} style={{ textAlign: 'center', padding: '0.45rem 0.3rem', minWidth: '30px' }}>
-                      {d}
-                    </th>
-                  ))}
+                  {dayNumbers.map((d) => {
+                    const isSunday = new Date(regYear, regMonth - 1, d).getDay() === 0;
+                    return (
+                      <th
+                        key={d}
+                        className={isSunday ? 'admin-att-sunday-th' : ''}
+                        style={{ textAlign: 'center', padding: '0.45rem 0.3rem', minWidth: '32px' }}
+                        title={isSunday ? 'Sunday (Weekly Rest / Holiday)' : undefined}
+                      >
+                        <div>{d}</div>
+                        {isSunday && <div className="admin-att-sunday-label">Sun</div>}
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>
@@ -659,12 +718,21 @@ export default function AdminStaffAttendance({ embedded = false }) {
                     </td>
                     {dayNumbers.map((d) => {
                       const dateStr = `${effectiveMonthStr}-${String(d).padStart(2, '0')}`;
+                      const isSunday = new Date(regYear, regMonth - 1, d).getDay() === 0;
                       const dayRecords = attendanceMap[dateStr]?.records || [];
                       const rec = dayRecords.find((r) => r.staffId === member.id);
-                      const info = getIndicatorInfo(rec?.status);
+                      const info = rec?.status
+                        ? getIndicatorInfo(rec.status)
+                        : isSunday
+                          ? { code: 'S', cls: 'sunday', title: 'Sunday / Holiday' }
+                          : getIndicatorInfo('');
 
                       return (
-                        <td key={dateStr} style={{ textAlign: 'center', padding: '0.35rem 0.2rem' }}>
+                        <td
+                          key={dateStr}
+                          className={isSunday ? 'admin-att-sunday-cell' : ''}
+                          style={{ textAlign: 'center', padding: '0.35rem 0.2rem' }}
+                        >
                           <button
                             type="button"
                             className={`admin-att-cell-btn ${info.cls}`}
